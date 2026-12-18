@@ -1,0 +1,249 @@
+#!/usr/bin/env python3
+"""
+sbom_tools.ui - local web UI to edit components.yaml and view the SBOM/CBOM.
+
+Usage:
+    python -m sbom_tools.ui                                   # ./components.yaml
+    python -m sbom_tools.ui --manifest examples/components.yaml --port 8765
+    python -m sbom_tools.ui --no-browser
+
+Opens http://127.0.0.1:8765 in the browser. Only listens on this machine.
+
+* Components - edit every section of components.yaml, including each
+  third-party component's review block. Saving keeps the file's comments,
+  key order and quoting; a .bak copy of the previous version is written
+  next to it.
+* Review - review status of every third-party component, and a guided
+  review that takes one component at a time.
+* SBOM / CBOM - generate from the current edits (saved or not) and browse
+  the result, or open any .cdx.json file.
+"""
+
+import argparse
+import json
+import shutil
+import sys
+import threading
+import traceback
+import webbrowser
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+from cyclonedx.schema import SchemaVersion
+from cyclonedx.validation.json import JsonStrictValidator
+
+from sbom_tools import component_review as cr
+from sbom_tools import generate_sbom as gs
+from sbom_tools import yaml_roundtrip as rt
+from sbom_tools.sections import iter_sections
+
+HERE = Path(__file__).resolve().parent
+
+MANIFEST: Path = Path("components.yaml")
+SAVE_LOCK = threading.Lock()
+
+
+def read_manifest() -> dict:
+    doc, text = rt.load(MANIFEST)
+    return {
+        "path": display_path(MANIFEST),
+        "hash": rt.file_hash(text),
+        "doc": rt.to_plain(doc),
+        "review_sections": review_sections(doc),
+    }
+
+
+def display_path(path: Path) -> str:
+    """The manifest path relative to where the UI was started, if it's
+    under there; otherwise the full path."""
+    try:
+        return str(path.resolve().relative_to(Path.cwd().resolve()))
+    except ValueError:
+        return str(path.resolve())
+
+
+def review_sections(doc) -> list[str]:
+    """Paths of the sections whose components get periodic reviews."""
+    return [section.path for section, _ in iter_sections(doc) if not section.first_party]
+
+
+def save_manifest(new_doc: dict, base_hash: str) -> dict:
+    with SAVE_LOCK:
+        doc, text = rt.load(MANIFEST)
+        if rt.file_hash(text) != base_hash:
+            raise Conflict(
+                f"{MANIFEST.name} was changed on disk since you opened it. "
+                "Reload to pick up those changes (your edits here will be lost), "
+                "or copy your changes somewhere first."
+            )
+        new_text = rt.dump(rt.merge_into(doc, new_doc))
+        shutil.copyfile(MANIFEST, MANIFEST.with_suffix(MANIFEST.suffix + ".bak"))
+        MANIFEST.write_text(new_text, encoding="utf-8")
+        saved = rt.make_yaml().load(new_text)
+        return {"hash": rt.file_hash(new_text), "doc": rt.to_plain(saved),
+                "review_sections": review_sections(saved)}
+
+
+def review_state(doc: dict) -> dict:
+    reviews = cr.load_component_reviews(doc)
+
+    def d(value):
+        return value.isoformat() if value else ""
+
+    return {
+        "components": [
+            {
+                "name": r.name,
+                "group": r.group,
+                "ships": r.shipped_version,
+                "latest_available": r.latest_available,
+                "last_reviewed": d(r.last_reviewed),
+                "next_review": d(r.next_review),
+                "reviewed_by": r.reviewed_by,
+                "status": r.status,
+                "issues": r.issues,
+                "history": [
+                    {"held": d(e.held), "due": d(e.due), "days_late": e.days_late,
+                     "reviewed_by": e.reviewed_by, "outcome": e.outcome}
+                    for e in r.history
+                ],
+                "releases": [
+                    {"version": x.version, "released": d(x.released),
+                     "assessed": d(x.assessed), "decision": x.decision,
+                     "planned": x.planned, "adopted_in": x.adopted_in,
+                     "rationale": x.rationale, "ticket": x.ticket,
+                     "security": x.security, "changes": x.changes,
+                     "release_notes": x.release_notes}
+                    for x in r.releases
+                ],
+            }
+            for r in reviews
+        ]
+    }
+
+
+def validate(bom: dict) -> str:
+    err = JsonStrictValidator(SchemaVersion.V1_6).validate_str(json.dumps(bom))
+    return "" if err is None else str(err)
+
+
+def generate(doc: dict, version: str, nested: bool) -> dict:
+    gs.args_nested = bool(nested)
+    components = gs.flatten_components(doc)
+    sbom = gs.build_cyclonedx(doc, version, None)
+    cbom, n_carriers, n_assets, cbom_warnings = gs.build_cbom(doc, version, components)
+    unknown = gs.check_unknown_versions(components)
+    warnings = []
+    if unknown:
+        warnings.append("Components with unknown versions: " + ", ".join(unknown))
+    warnings += [f"CBOM: {w}" for w in cbom_warnings]
+    if n_assets == 0:
+        warnings.append(
+            "CBOM: nothing to put in it - no cryptographic_assets entries and "
+            "no 'crypto' list on any component."
+        )
+    return {
+        "sbom": sbom,
+        "sbom_errors": validate(sbom),
+        "cbom": cbom if n_assets else None,
+        "cbom_errors": validate(cbom) if n_assets else "",
+        "warnings": warnings,
+    }
+
+
+class Conflict(Exception):
+    pass
+
+
+class Handler(BaseHTTPRequestHandler):
+    def log_message(self, fmt, *args):     # quieter console
+        if "/api/" in (args[0] if args else ""):
+            sys.stderr.write("  " + fmt % args + "\n")
+
+    def _send(self, status: int, body, content_type="application/json"):
+        data = body if isinstance(body, bytes) else json.dumps(body).encode("utf-8")
+        self.send_response(status)
+        self.send_header("Content-Type", content_type + "; charset=utf-8")
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(data)
+
+    def _body(self) -> dict:
+        length = int(self.headers.get("Content-Length") or 0)
+        return json.loads(self.rfile.read(length) or b"{}")
+
+    def _guard(self, fn):
+        try:
+            self._send(200, fn())
+        except Conflict as exc:
+            self._send(409, {"error": str(exc)})
+        except Exception as exc:
+            traceback.print_exc()
+            self._send(500, {"error": f"{type(exc).__name__}: {exc}"})
+
+    def _host_ok(self) -> bool:
+        """Only answer requests addressed to this machine by name or
+        address. A page on another site that re-points its own hostname
+        at 127.0.0.1 (DNS rebinding) sends its own name as Host."""
+        port = self.server.server_address[1]
+        if (self.headers.get("Host") or "") in (f"127.0.0.1:{port}", f"localhost:{port}"):
+            return True
+        self._send(403, {"error": "unexpected Host header"})
+        return False
+
+    def do_GET(self):
+        if not self._host_ok():
+            return
+        if self.path in ("/", "/index.html"):
+            self._send(200, (HERE / "ui.html").read_bytes(), "text/html")
+        elif self.path == "/api/manifest":
+            self._guard(read_manifest)
+        else:
+            self._send(404, {"error": "not found"})
+
+    def do_POST(self):
+        if not self._host_ok():
+            return
+        # Browsers send a cross-site form POST with a simple content type;
+        # requiring JSON keeps other web pages from writing to this server.
+        if not (self.headers.get("Content-Type") or "").startswith("application/json"):
+            self._send(415, {"error": "expected application/json"})
+            return
+        body = self._body()
+        if self.path == "/api/save":
+            self._guard(lambda: save_manifest(body["doc"], body["hash"]))
+        elif self.path == "/api/review":
+            self._guard(lambda: review_state(body["doc"]))
+        elif self.path == "/api/generate":
+            self._guard(lambda: generate(
+                body["doc"], body.get("version") or "preview", body.get("nested")))
+        else:
+            self._send(404, {"error": "not found"})
+
+
+def main():
+    global MANIFEST
+    parser = argparse.ArgumentParser(description="Edit components.yaml and view the SBOM/CBOM")
+    parser.add_argument("--manifest", default=str(MANIFEST),
+                        help="Path to components.yaml (default: ./components.yaml)")
+    parser.add_argument("--port", type=int, default=8765)
+    parser.add_argument("--no-browser", action="store_true", help="Don't open a browser")
+    args = parser.parse_args()
+    MANIFEST = Path(args.manifest).resolve()
+    if not MANIFEST.is_file():
+        sys.exit(f"[error] manifest not found: {MANIFEST}")
+
+    server = ThreadingHTTPServer(("127.0.0.1", args.port), Handler)
+    url = f"http://127.0.0.1:{args.port}/"
+    print(f"Editing {MANIFEST}\nOpen {url}  (Ctrl+C to stop)")
+    if not args.no_browser:
+        threading.Timer(0.5, webbrowser.open, [url]).start()
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+
+
+if __name__ == "__main__":
+    main()

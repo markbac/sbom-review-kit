@@ -1,0 +1,374 @@
+# =============================================================================
+# components.yaml - EXAMPLE component list for a fictional product
+#
+# Everything here is made up to show the tooling: the product, suppliers,
+# components, versions, dates, decisions and advisory IDs are illustrative
+# only. Copy this file as a starting point for your own product.
+#
+#   python -m sbom_tools.generate_sbom --version 2.4.0 --manifest examples/components.yaml
+#   python -m sbom_tools.review_report --manifest examples/components.yaml
+#   python -m sbom_tools.ui --manifest examples/components.yaml
+#
+# Layout
+#   metadata              document metadata and tool settings
+#   product               the product the SBOM describes
+#   <section>             any other top-level key is a component section:
+#                           either a list of components, or a mapping of
+#                           lists such as first_party / third_party
+#   cryptographic_assets  crypto inventory that feeds the CBOM
+#
+# COMPONENT REVIEWS
+# Third-party components are reviewed every metadata.review_interval_months.
+# At each review, assess every upstream release published since the last
+# one and record a decision for it, then add a history entry for the review
+# itself - even when nothing new was released. See docs/review-process.md.
+# =============================================================================
+
+metadata:
+  project: "Example Smart Sensor"
+  supplier: "Example Devices Ltd"
+  supplier_url: "https://example.com/"
+  property_namespace: "example"   # prefix of the SBOM properties this tool writes
+  review_interval_months: 6       # component review cycle
+
+product:
+  name: "Example Smart Sensor"
+  version: "2.4.0"
+  type: device
+  supplier: "Example Devices Ltd"
+  copyright: "Copyright (c) Example Devices Ltd."
+  description: >
+    Battery-powered environmental sensor that reports over LTE-M.
+    Comprises the application firmware, a bootloader and a cellular
+    radio module.
+
+
+# Optional: how the product breaks down into assemblies. Each lists the
+# component sections inside it. Leave it out for a flat component list.
+structure:
+  - id: main-mcu
+    name: "Main MCU"
+    type: device
+    description: "Microcontroller running the bootloader and application."
+  - id: application
+    name: "Application Firmware"
+    type: firmware
+    parent: main-mcu
+    sections: [application_firmware.first_party, application_firmware.third_party]
+  - id: bootloader
+    name: "Bootloader"
+    type: firmware
+    parent: main-mcu
+    sections: [bootloader.first_party, bootloader.third_party]
+  - id: radio
+    name: "LTE-M Radio Module"
+    type: device
+    sections: [radio_firmware]
+
+
+# =============================================================================
+# APPLICATION FIRMWARE
+# =============================================================================
+
+application_firmware:
+
+  first_party:
+
+    - name: "Sensor Application"
+      type: firmware
+      supplier: "Example Devices Ltd"
+      license: "Proprietary"
+      location: "src/"
+      description: >
+        Application firmware: sensing, scheduling, power management and
+        the cloud reporting client. Takes the product version.
+
+  third_party:
+
+    # -------------------------------------------------------------------------
+    # RTOS - reviewed on schedule; shows skipped releases and an adoption
+    # -------------------------------------------------------------------------
+    - name: "ExampleRTOS"
+      version: "1.2.0"
+      type: operating-system
+      supplier: "Example RTOS Project"
+      supplier_url: "https://example.com/rtos"
+      license: "MIT"
+      spdx_expression: "MIT"
+      purl: "pkg:generic/example-rtos@1.2.0"
+      location: "lib/rtos/"
+      review:
+        latest_available: "1.2.0"
+        history:
+          - held: 2025-11-10
+            reviewed_by: "A. Engineer"
+            outcome: "Tracking started; ships 1.1.1, nothing newer upstream."
+          - held: 2026-05-20
+            due: 2026-05-10
+            reviewed_by: "A. Engineer"
+            outcome: "Assessed 1.1.2 and 1.1.3, both skipped."
+          - held: 2026-11-09
+            reviewed_by: "B. Reviewer"
+            outcome: "Assessed 1.2.0, adopt (SENS-118)."
+        upstream_releases:
+          - version: "1.1.1"
+            assessed: 2025-11-10
+            decision: adopt
+            adopted_in: "2.0.0"
+            rationale: "Baseline at start of review tracking."
+          - version: "1.1.2"
+            released: 2026-02-14
+            assessed: 2026-05-20
+            assessed_by: "A. Engineer"
+            release_notes: "https://example.com/rtos/releases/1.1.2"
+            changes: "Timer drift fix for Cortex-M33 ports; new SPI DMA driver."
+            decision: skip
+            rationale: "We run on Cortex-M4 and use our own SPI driver; nothing applies."
+          - version: "1.1.3"
+            released: 2026-04-01
+            assessed: 2026-05-20
+            assessed_by: "A. Engineer"
+            release_notes: "https://example.com/rtos/releases/1.1.3"
+            changes: "Build fixes for a newer compiler release only."
+            decision: skip
+            rationale: "No functional change for our compiler version."
+          - version: "1.2.0"
+            released: 2026-09-20
+            assessed: 2026-11-09
+            assessed_by: "B. Reviewer"
+            release_notes: "https://example.com/rtos/releases/1.2.0"
+            changes: "Fixes queue overflow memory corruption; includes 1.1.2 and 1.1.3."
+            security: ["EXAMPLE-ADVISORY-0001"]
+            decision: adopt
+            rationale: "The queue fix affects the message queues our comms task uses."
+            ticket: "SENS-118"
+            adopted_in: "2.4.0"
+
+    # -------------------------------------------------------------------------
+    # TLS library - upgrade planned but not shipped yet, newer release deferred
+    # -------------------------------------------------------------------------
+    - name: "ExampleTLS"
+      version: "3.6.0"
+      type: library
+      supplier: "Example TLS Project"
+      supplier_url: "https://example.com/tls"
+      license: "Apache-2.0"
+      spdx_expression: "Apache-2.0"
+      purl: "pkg:generic/example-tls@3.6.0"
+      location: "lib/tls/"
+      review:
+        latest_available: "3.7.0"
+        history:
+          - held: 2026-11-12
+            reviewed_by: "B. Reviewer"
+            outcome: "Tracking started at 3.6.0. 3.6.1 adopt (SENS-142); 3.7.0 deferred."
+        upstream_releases:
+          - version: "3.6.0"
+            assessed: 2026-11-12
+            decision: adopt
+            adopted_in: "2.3.0"
+            rationale: "Baseline at start of review tracking."
+          - version: "3.6.1"
+            released: 2026-10-02
+            assessed: 2026-11-12
+            assessed_by: "B. Reviewer"
+            release_notes: "https://example.com/tls/releases/3.6.1"
+            changes: "Fixes a certificate chain validation bug."
+            security: ["EXAMPLE-ADVISORY-0002"]
+            decision: adopt
+            rationale: "We validate server certificate chains on every connection."
+            ticket: "SENS-142"
+          - version: "3.7.0"
+            released: 2026-11-01
+            assessed: 2026-11-12
+            assessed_by: "B. Reviewer"
+            release_notes: "https://example.com/tls/releases/3.7.0"
+            changes: "New configuration system; drops a deprecated API we use."
+            decision: defer
+            rationale: "Needs porting work; wait for the first 3.7 patch release."
+
+    # -------------------------------------------------------------------------
+    # IP stack - review overdue, and a newer release not assessed yet
+    # -------------------------------------------------------------------------
+    - name: "ExampleNet IP Stack"
+      version: "2.1.0"
+      type: library
+      supplier: "Example Networking Ltd"
+      supplier_url: "https://example.com/net"
+      license: "BSD-3-Clause"
+      spdx_expression: "BSD-3-Clause"
+      purl: "pkg:generic/example-net@2.1.0"
+      location: "lib/net/"
+      review:
+        latest_available: "2.2.0"
+        history:
+          - held: 2026-03-02
+            reviewed_by: "A. Engineer"
+            outcome: "Tracking started at 2.1.0, nothing newer upstream."
+        upstream_releases:
+          - version: "2.1.0"
+            assessed: 2026-03-02
+            decision: adopt
+            adopted_in: "2.1.0"
+            rationale: "Baseline at start of review tracking."
+
+    # -------------------------------------------------------------------------
+    # Vendor SDK and toolchain - not reviewed yet
+    # -------------------------------------------------------------------------
+    - name: "Example MCU HAL SDK"
+      version: "4.3.0"
+      type: framework
+      supplier: "Example Semiconductor Inc."
+      supplier_url: "https://example.com/sdk"
+      license: "BSD-3-Clause"
+      spdx_expression: "BSD-3-Clause"
+      location: "sdk/"
+
+    - name: "Example C Compiler"
+      version: "12.2"
+      type: toolchain
+      supplier: "Example Tools AB"
+      license: "Proprietary"
+      location: "Toolchain - not in the repository"
+
+
+# =============================================================================
+# BOOTLOADER
+# =============================================================================
+
+bootloader:
+
+  first_party:
+
+    - name: "Bootloader Customisations"
+      type: firmware
+      supplier: "Example Devices Ltd"
+      license: "Proprietary"
+      location: "boot/custom/"
+
+  third_party:
+
+    - name: "ExampleBoot"
+      version: "2.0.1"
+      type: firmware
+      supplier: "Example Boot Project"
+      supplier_url: "https://example.com/boot"
+      license: "Apache-2.0"
+      spdx_expression: "Apache-2.0"
+      purl: "pkg:generic/example-boot@2.0.1"
+      location: "boot/"
+      review:
+        latest_available: "2.0.1"
+        history:
+          - held: 2026-10-15
+            reviewed_by: "A. Engineer"
+            outcome: "Tracking started at 2.0.1, nothing newer upstream."
+        upstream_releases:
+          - version: "2.0.1"
+            assessed: 2026-10-15
+            decision: adopt
+            adopted_in: "2.2.0"
+            rationale: "Baseline at start of review tracking."
+
+
+# =============================================================================
+# RADIO MODULE FIRMWARE - supplied as a binary by the module vendor
+# =============================================================================
+
+radio_firmware:
+
+  - name: "Example LTE-M Module Firmware"
+    version: "R1.4"
+    type: firmware
+    supplier: "Example Radio Co."
+    supplier_url: "https://example.com/radio"
+    license: "Proprietary"
+    location: "Radio module - separate processor"
+
+
+# =============================================================================
+# CRYPTOGRAPHIC ASSETS (feeds the CBOM)
+# provided_by names the component(s) that implement an asset.
+# =============================================================================
+
+cryptographic_assets:
+
+  algorithms:
+
+    - name: "ECDSA-P256-SHA256"
+      asset_type: algorithm
+      primitive: signature
+      curve: secp256r1
+      provided_by: "ExampleTLS"
+      location: "lib/tls/"
+      usage: "Device identity: signs the TLS handshake and the device's CSR."
+
+    - name: "ECDH-P256"
+      asset_type: algorithm
+      primitive: key-agreement
+      curve: secp256r1
+      provided_by: "ExampleTLS"
+      usage: "TLS key exchange."
+
+    - name: "AES-128-GCM"
+      asset_type: algorithm
+      primitive: ae
+      mode: gcm
+      key_size_bits: 128
+      provided_by: "ExampleTLS"
+      usage: "TLS record encryption."
+
+    - name: "SHA-256"
+      asset_type: algorithm
+      primitive: hash
+      digest_size_bits: 256
+      provided_by: ["ExampleTLS", "ExampleBoot"]
+      usage: "Certificate signatures, and the bootloader's image hash."
+
+    - name: "ECDSA-P256 (image verification)"
+      asset_type: algorithm
+      primitive: signature
+      curve: secp256r1
+      provided_by: "ExampleBoot"
+      usage: "Verifies the firmware image signature before booting it."
+
+  protocols:
+
+    - name: "TLS 1.3"
+      asset_type: protocol
+      protocol_type: tls
+      version: "1.3"
+      provided_by: "ExampleTLS"
+      usage: "Secures the connection to the cloud service."
+
+  certificates:
+
+    - name: "Device Certificate"
+      asset_type: certificate
+      signature_algorithm: "ECDSA-P256-SHA256"
+      subject_common_name_format: "CN=<device serial number>"
+      location: "Secure storage"
+      usage: "Identifies the device to the cloud service."
+
+  related_material:
+
+    - name: "Device Private Key"
+      asset_type: related-crypto-material
+      material_type: private-key
+      key_size_bits: 256
+      algorithm_ref: "ECDSA-P256-SHA256"
+      location: "Secure storage"
+      usage: "Generated on the device at manufacture; never leaves it."
+
+    - name: "Firmware Signing Public Key"
+      asset_type: related-crypto-material
+      material_type: public-key
+      algorithm_ref: "ECDSA-P256 (image verification)"
+      location: "Bootloader, read-only flash"
+      usage: "Trust anchor for firmware image verification."
+
+  non_cryptographic_integrity_checks:
+    # Listed for completeness, not put in the CBOM: a CRC is not cryptography.
+    - name: "CRC32 (image integrity)"
+      location: "boot/"
+      usage: "Detects corrupted images before the signature check."

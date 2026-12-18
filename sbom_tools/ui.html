@@ -1,0 +1,929 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Components &amp; SBOM</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root{
+  --bg:#f6f7f9; --panel:#fff; --line:#dfe3e8; --line2:#eef0f3; --text:#1d2330; --muted:#667085;
+  --accent:#2457c5; --accent-bg:#e8effc; --ok:#1f7a45; --ok-bg:#e3f4ea; --warn:#9a6200; --warn-bg:#fdf1d8;
+  --bad:#b42318; --bad-bg:#fde8e6; --grey-bg:#eceff3;
+  --mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{font:14px/1.45 system-ui,"Segoe UI",sans-serif;color:var(--text);background:var(--bg);display:flex;flex-direction:column}
+button{font:inherit;cursor:pointer;border:1px solid var(--line);background:#fff;border-radius:6px;padding:4px 10px;color:var(--text)}
+button:hover{border-color:#b8c0cc}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+button.primary:disabled{opacity:.45;cursor:default}
+button.danger{color:var(--bad)}
+button.link{border:none;background:none;color:var(--accent);padding:0 2px}
+button.icon{padding:2px 7px;line-height:1.2}
+input,select,textarea{font:inherit;color:var(--text);border:1px solid var(--line);border-radius:6px;padding:5px 8px;background:#fff;width:100%}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--accent-bg);border-color:var(--accent)}
+textarea{resize:vertical;min-height:58px}
+label{color:var(--muted);font-size:12.5px}
+code,.mono{font-family:var(--mono);font-size:12.5px}
+
+header{display:flex;align-items:center;gap:14px;padding:8px 16px;background:var(--panel);border-bottom:1px solid var(--line)}
+header h1{font-size:15px;margin:0;white-space:nowrap}
+header .path{color:var(--muted);font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+.dirty{color:var(--warn);font-size:12.5px;white-space:nowrap}
+nav.tabs{display:flex;gap:2px;padding:0 16px;background:var(--panel);border-bottom:1px solid var(--line)}
+nav.tabs button{border:none;border-bottom:2px solid transparent;border-radius:0;padding:9px 14px;color:var(--muted);background:none}
+nav.tabs button.on{color:var(--text);border-bottom-color:var(--accent);font-weight:600}
+main{flex:1;min-height:0;display:flex}
+.view{display:none;flex:1;min-height:0}
+.view.on{display:flex}
+
+/* components tab */
+aside{width:310px;flex:none;border-right:1px solid var(--line);background:var(--panel);display:flex;flex-direction:column;min-height:0}
+aside .search{padding:10px;border-bottom:1px solid var(--line2)}
+aside .tree{overflow:auto;flex:1;padding:4px 0 20px}
+.sec{margin-top:8px}
+.sec-h{display:flex;align-items:center;justify-content:space-between;padding:4px 10px 2px 12px;font-size:11.5px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
+.item{display:flex;align-items:center;gap:7px;padding:4px 10px 4px 16px;cursor:pointer;border-left:3px solid transparent}
+.item:hover{background:var(--line2)}
+.item.on{background:var(--accent-bg);border-left-color:var(--accent)}
+.item .nm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.item .ver{color:var(--muted);font-size:12px;max-width:90px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dot{width:8px;height:8px;border-radius:50%;flex:none;background:transparent}
+.dot.Current{background:var(--ok)} .dot.Due.soon,.dot.Due-soon{background:#e0a100} .dot.Overdue{background:var(--bad)}
+.dot.Never-reviewed{background:#b0b7c3} .dot.Not-scheduled{background:#b0b7c3}
+.editor{flex:1;overflow:auto;padding:18px 26px 60px}
+.editor-h{display:flex;align-items:center;gap:10px;margin-bottom:14px}
+.editor-h h2{margin:0;font-size:18px;flex:1}
+.crumb{color:var(--muted);font-size:12.5px;margin-bottom:2px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-bottom:14px}
+.card h3{margin:0 0 10px;font-size:14px;display:flex;align-items:center;gap:8px}
+.card h3 .sp{flex:1}
+.row{display:grid;grid-template-columns:190px 1fr auto;gap:8px;align-items:start;padding:5px 0;border-top:1px solid var(--line2)}
+.row:first-child{border-top:none}
+.row > label{padding-top:6px;font-family:var(--mono);font-size:12.5px;color:#475467;overflow-wrap:anywhere}
+.nest{border-left:2px solid var(--line);padding-left:12px}
+.subcard{border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin:6px 0;background:#fcfcfd}
+.subcard-h{display:flex;gap:6px;align-items:center;margin-bottom:4px;color:var(--muted);font-size:12.5px}
+.subcard-h .sp{flex:1}
+.list-item{display:flex;gap:6px;margin-bottom:5px}
+.addfield{display:flex;gap:6px;margin-top:10px;max-width:520px}
+.addfield input{flex:2}.addfield select{flex:1}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px 12px}
+.grid .w2{grid-column:span 2}.grid .w4{grid-column:span 4}
+.grid > div{display:flex;flex-direction:column;gap:2px}
+.muted{color:var(--muted)}
+.small{font-size:12.5px}
+.empty{color:var(--muted);padding:40px;text-align:center}
+
+/* badges, tables */
+.badge{display:inline-block;padding:1px 8px;border-radius:10px;font-size:12px;font-weight:600;white-space:nowrap;background:var(--grey-bg);color:#475467}
+.badge.Current,.badge.adopt,.badge.ok{background:var(--ok-bg);color:var(--ok)}
+.badge.Due-soon,.badge.defer,.badge.planned{background:var(--warn-bg);color:var(--warn)}
+.badge.Overdue,.badge.bad{background:var(--bad-bg);color:var(--bad)}
+.badge.skip{background:var(--grey-bg);color:#475467}
+.issues{margin:6px 0 0;padding-left:18px;color:var(--bad);font-size:13px}
+table.t{border-collapse:collapse;width:100%;background:var(--panel)}
+table.t th{text-align:left;font-size:12px;color:var(--muted);font-weight:600;padding:7px 8px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--panel);z-index:1}
+table.t td{padding:6px 8px;border-bottom:1px solid var(--line2);vertical-align:top}
+table.t tr.click{cursor:pointer}
+table.t tr.click:hover td{background:#f8f9fb}
+table.t tr.sel td{background:var(--accent-bg)}
+table.t input,table.t select,table.t textarea{padding:3px 6px}
+
+/* review + bom tabs */
+.page{flex:1;min-width:0;overflow:auto;padding:18px 26px 60px}
+.editor{min-width:0}
+.toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:14px}
+.toolbar input[type=text],.toolbar input:not([type]){width:auto}
+.stats{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+.stat{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 14px;min-width:120px}
+.stat b{display:block;font-size:20px}
+.stat span{color:var(--muted);font-size:12.5px}
+.banner{overflow-wrap:anywhere;border-radius:8px;padding:8px 12px;margin-bottom:10px;font-size:13px}
+.banner.ok{background:var(--ok-bg);color:var(--ok)} .banner.bad{background:var(--bad-bg);color:var(--bad)} .banner.warn{background:var(--warn-bg);color:var(--warn)}
+.banner pre{white-space:pre-wrap;margin:6px 0 0;font-family:var(--mono);font-size:12px;max-height:200px;overflow:auto}
+.split{display:flex;gap:14px;align-items:flex-start}
+.split > .left{flex:1;min-width:0}
+.detail{width:400px;flex:none;position:sticky;top:0;max-height:calc(100vh - 140px);overflow:auto}
+@media (max-width:1150px){ .split{flex-direction:column} .split > .left{width:100%} .detail{width:100%;position:static;max-height:none} }
+dl.kv{display:grid;grid-template-columns:minmax(90px,max-content) 1fr;gap:4px 12px;margin:0;font-size:13px}
+dl.kv dt{color:var(--muted);font-family:var(--mono);font-size:12px;padding-top:1px;max-width:190px;overflow-wrap:anywhere}
+dl.kv dd{margin:0;overflow-wrap:anywhere}
+pre.json{font-family:var(--mono);font-size:12px;background:#f8f9fb;border:1px solid var(--line2);border-radius:6px;padding:8px;overflow:auto;max-height:340px;margin:8px 0 0}
+details > summary{cursor:pointer;color:var(--accent);font-size:13px;margin-top:8px}
+.timeline{margin:4px 0 0;padding:0;list-style:none}
+.timeline li{padding:4px 0 4px 14px;border-left:2px solid var(--line);margin-left:4px;position:relative}
+.timeline li::before{content:"";position:absolute;left:-5px;top:10px;width:8px;height:8px;border-radius:50%;background:var(--line)}
+#toast{position:fixed;right:18px;bottom:18px;max-width:460px;padding:10px 14px;border-radius:8px;background:#1d2330;color:#fff;font-size:13px;box-shadow:0 6px 24px rgba(0,0,0,.18);display:none;z-index:9}
+#toast.bad{background:var(--bad)}
+</style>
+</head>
+<body>
+<header>
+  <h1>Components &amp; SBOM</h1>
+  <span class="path" id="path"></span>
+  <span class="dirty" id="dirty"></span>
+  <button id="reloadBtn" title="Discard unsaved edits and re-read components.yaml">Reload</button>
+  <button class="primary" id="saveBtn" disabled title="Ctrl+S">Save</button>
+</header>
+<nav class="tabs" id="tabs">
+  <button data-tab="components" class="on">Components</button>
+  <button data-tab="review">Review</button>
+  <button data-tab="sbom">SBOM</button>
+  <button data-tab="cbom">CBOM</button>
+</nav>
+<main>
+  <section class="view on" id="view-components">
+    <aside>
+      <div class="search"><input id="filter" placeholder="Filter components…"></div>
+      <div class="tree" id="tree"></div>
+    </aside>
+    <div class="editor" id="editor"><div class="empty">Loading…</div></div>
+  </section>
+  <section class="view" id="view-review"><div class="page" id="review"></div></section>
+  <section class="view" id="view-sbom"><div class="page" id="sbom"></div></section>
+  <section class="view" id="view-cbom"><div class="page" id="cbom"></div></section>
+</main>
+<div id="toast"></div>
+
+<script>
+"use strict";
+// ---------------------------------------------------------------------------
+// state
+// ---------------------------------------------------------------------------
+const S = {
+  doc: null, hash: "", path: "", dirty: false,
+  sel: null,                       // path array of the selected item
+  review: {},                      // component name -> review state
+  reviewError: "",
+  boms: {sbom: null, cbom: null},  // {bom, errors, warnings, source}
+  bomSel: {sbom: null, cbom: null},
+  bomFilter: {sbom: "", cbom: ""},
+  reviewOpen: null,
+  session: null,                   // guided review: {queue, i, reviewer, due, outcome}
+};
+// Sections whose components get periodic reviews (every component section
+// except first_party lists) - sent by the server with the document.
+let REVIEW_SECTIONS = [];
+const DATE_KEYS = new Set(["held","due","released","assessed","next_review","last_reviewed"]);
+const LONG_KEYS = new Set(["description","notes","license_notes","usage","status","provider","derivation",
+  "storage","rotation","selected_by","handoff_mechanism","changes","rationale","outcome","implementation"]);
+const CDX_TYPES = ["application","framework","library","container","platform","operating-system","device",
+  "device-driver","firmware","file","machine-learning-model","data","cryptographic-asset","toolchain"];
+const COMPONENT_TEMPLATE = {name:"New component", version:"", type:"library", supplier:"", supplier_url:"",
+  license:"", spdx_expression:"", purl:"", location:"", cve_checked:""};
+
+// ---------------------------------------------------------------------------
+// helpers
+// ---------------------------------------------------------------------------
+function h(tag, attrs, ...kids){
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})){
+    if (v === null || v === undefined || v === false) continue;
+    if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
+    else if (k === "class") el.className = v;
+    else if (k === "value") el.value = v;
+    else if (k === "checked") el.checked = !!v;
+    else el.setAttribute(k, v === true ? "" : v);
+  }
+  for (const kid of kids.flat(Infinity)){
+    if (kid === null || kid === undefined || kid === false) continue;
+    el.append(kid instanceof Node ? kid : document.createTextNode(String(kid)));
+  }
+  return el;
+}
+const $ = id => document.getElementById(id);
+const today = () => new Date().toISOString().slice(0, 10);
+const isObj = v => v && typeof v === "object" && !Array.isArray(v);
+const slug = s => String(s).replace(/\s+/g, "-");
+function getAt(path){ return path.reduce((o, k) => (o == null ? o : o[k]), S.doc); }
+function toast(msg, bad){
+  const t = $("toast"); t.textContent = msg; t.className = bad ? "bad" : ""; t.style.display = "block";
+  clearTimeout(toast.t); toast.t = setTimeout(() => t.style.display = "none", bad ? 7000 : 2500);
+}
+async function api(method, url, body){
+  const r = await fetch(url, {method, headers: {"Content-Type": "application/json"},
+                              body: body === undefined ? undefined : JSON.stringify(body)});
+  const data = await r.json().catch(() => ({error: `HTTP ${r.status}`}));
+  if (!r.ok) throw Object.assign(new Error(data.error || `HTTP ${r.status}`), {status: r.status});
+  return data;
+}
+function autosize(ta){ ta.style.height = "auto"; ta.style.height = Math.min(ta.scrollHeight + 2, 420) + "px"; }
+
+// ---------------------------------------------------------------------------
+// load / save
+// ---------------------------------------------------------------------------
+async function load(){
+  try{
+    const d = await api("GET", "/api/manifest");
+    S.doc = d.doc; S.hash = d.hash; S.path = d.path; REVIEW_SECTIONS = d.review_sections || []; setDirty(false);
+    $("path").textContent = d.path;
+    if (!S.sel || getAt(S.sel) === undefined) S.sel = firstItem();
+    renderTree(); renderEditor(); refreshReview();
+  }catch(e){ $("editor").replaceChildren(h("div", {class:"empty"}, "Could not load components.yaml: " + e.message)); }
+}
+async function save(){
+  if (!S.dirty) return;
+  try{
+    const d = await api("POST", "/api/save", {doc: S.doc, hash: S.hash});
+    S.hash = d.hash; S.doc = d.doc; REVIEW_SECTIONS = d.review_sections || REVIEW_SECTIONS; setDirty(false);
+    toast("Saved components.yaml (previous version kept as components.yaml.bak)");
+    renderTree(); renderEditor(); refreshReview();
+  }catch(e){ toast(e.message, true); }
+}
+function setDirty(v){
+  S.dirty = v; $("saveBtn").disabled = !v;
+  $("dirty").textContent = v ? "● Unsaved changes" : "";
+}
+let reviewTimer;
+function changed(){ setDirty(true); clearTimeout(reviewTimer); reviewTimer = setTimeout(refreshReview, 500); }
+function structureChanged(){ changed(); renderTree(); rerender(); }
+// redraw whichever editing view is open (component editor or guided review)
+function rerender(){
+  if ($("view-review").classList.contains("on")) renderReview(); else renderEditor();
+}
+
+async function refreshReview(){
+  try{
+    const d = await api("POST", "/api/review", {doc: S.doc});
+    S.reviewError = d.error || "";
+    S.review = Object.fromEntries((d.components || []).map(c => [c.name, c]));
+  }catch(e){ S.reviewError = e.message; }
+  updateDots(); updateReviewStatusCard();
+  if ($("view-review").classList.contains("on")){ if (S.session) updateSessionStatus(); else renderReview(); }
+}
+
+// ---------------------------------------------------------------------------
+// tree (left nav)
+// ---------------------------------------------------------------------------
+function sections(){
+  const out = [];
+  for (const [k, v] of Object.entries(S.doc || {})){
+    if (Array.isArray(v)) out.push({path: [k], label: k, list: true});
+    else if (isObj(v)){
+      const subs = Object.entries(v).filter(([, sv]) => Array.isArray(sv) && (!sv.length || isObj(sv[0])));
+      if (subs.length && subs.length === Object.keys(v).length)
+        subs.forEach(([sk]) => out.push({path: [k, sk], label: `${k} › ${sk}`, list: true}));
+      else out.push({path: [k], label: k, list: false});
+    }
+  }
+  return out;
+}
+const sectionKey = path => path.slice(0, path.length).join(".");
+const isReviewable = secPath => REVIEW_SECTIONS.includes(secPath.join("."));
+function firstItem(){
+  const s = sections()[0]; if (!s) return null;
+  return s.list ? (getAt(s.path).length ? [...s.path, 0] : null) : s.path;
+}
+function itemLabel(item, i){ return (isObj(item) && (item.name || item.id)) || `Item ${i + 1}`; }
+
+function renderTree(){
+  const q = $("filter").value.trim().toLowerCase();
+  const tree = $("tree"); tree.replaceChildren();
+  for (const sec of sections()){
+    const box = h("div", {class: "sec"});
+    const head = h("div", {class: "sec-h"}, h("span", {}, sec.label));
+    if (sec.list) head.append(h("button", {class: "link small", title: "Add an entry to this section",
+      onclick: () => addItem(sec)}, "+ Add"));
+    box.append(head);
+    if (!sec.list){
+      if (q && !sec.label.toLowerCase().includes(q)) continue;
+      box.append(treeItem(sec.path, sec.label, ""));
+    } else {
+      const items = getAt(sec.path);
+      let shown = 0;
+      items.forEach((it, i) => {
+        const name = itemLabel(it, i);
+        if (q && !String(name).toLowerCase().includes(q)) return;
+        shown++;
+        box.append(treeItem([...sec.path, i], name, isObj(it) ? (it.version || "") : ""));
+      });
+      if (q && !shown) continue;
+      if (!items.length) box.append(h("div", {class: "item muted small"}, "(empty)"));
+    }
+    tree.append(box);
+  }
+  updateDots();
+}
+function treeItem(path, name, ver){
+  const on = S.sel && path.join("/") === S.sel.join("/");
+  return h("div", {class: "item" + (on ? " on" : ""), "data-path": path.join("/"),
+                   onclick: () => { S.sel = path; renderTree(); renderEditor(); }},
+    h("span", {class: "dot", "data-name": isObj(getAt(path)) ? (getAt(path).name || "") : ""}),
+    h("span", {class: "nm", title: name}, name), h("span", {class: "ver", title: ver}, ver));
+}
+function updateDots(){
+  document.querySelectorAll("#tree .dot").forEach(d => {
+    const r = S.review[d.dataset.name];
+    d.className = "dot" + (r ? " " + slug(r.status) : "");
+    d.title = r ? `Review: ${r.status}${r.issues.length ? ` (${r.issues.length} issue(s))` : ""}` : "";
+  });
+}
+$("filter").addEventListener("input", renderTree);
+
+function addItem(sec){
+  const list = getAt(sec.path);
+  let item;
+  if (REVIEW_SECTIONS.includes(sec.path.join(".")) || sec.path[1] === "first_party") item = structuredClone(COMPONENT_TEMPLATE);
+  else if (list.length && isObj(list[0])) item = Object.fromEntries(Object.keys(list[0]).map(k => [k, blankLike(list[0][k])]));
+  else item = {name: ""};
+  item.name = "New entry";
+  list.push(item);
+  S.sel = [...sec.path, list.length - 1];
+  structureChanged();
+}
+function blankLike(v){ return Array.isArray(v) ? [] : isObj(v) ? {} : typeof v === "boolean" ? false : ""; }
+
+// ---------------------------------------------------------------------------
+// editor
+// ---------------------------------------------------------------------------
+function renderEditor(){
+  const ed = $("editor"); const scroll = ed.scrollTop;
+  ed.replaceChildren();
+  if (!S.sel){ ed.append(h("div", {class: "empty"}, "Select an entry on the left.")); return; }
+  const obj = getAt(S.sel);
+  if (obj === undefined){ S.sel = null; return renderEditor(); }
+  const inList = typeof S.sel[S.sel.length - 1] === "number";
+  const secPath = inList ? S.sel.slice(0, -1) : S.sel;
+  const head = h("div", {class: "editor-h"},
+    h("div", {style: "flex:1"},
+      h("div", {class: "crumb"}, secPath.join(" › ")),
+      h("h2", {}, inList ? itemLabel(obj, S.sel.at(-1)) : S.sel.join(" › "))));
+  if (inList){
+    const list = getAt(secPath), i = S.sel.at(-1);
+    head.append(
+      h("button", {class: "icon", title: "Move up", disabled: i === 0, onclick: () => moveItem(list, i, -1)}, "↑"),
+      h("button", {class: "icon", title: "Move down", disabled: i === list.length - 1, onclick: () => moveItem(list, i, 1)}, "↓"),
+      h("button", {title: "Add a copy of this entry", onclick: () => {
+        const copy = structuredClone(obj); copy.name = (copy.name || "") + " (copy)"; delete copy.review;
+        list.splice(i + 1, 0, copy); S.sel = [...secPath, i + 1]; structureChanged(); }}, "Duplicate"),
+      h("button", {class: "danger", onclick: () => {
+        if (!confirm(`Delete "${itemLabel(obj, i)}" from ${secPath.join(".")}? You can still Reload before saving to undo.`)) return;
+        list.splice(i, 1); S.sel = list.length ? [...secPath, Math.min(i, list.length - 1)] : null; structureChanged(); }}, "Delete"));
+  }
+  ed.append(head);
+  if (inList && isReviewable(secPath) && isObj(obj)) ed.append(reviewCard(obj));
+  const fields = h("div", {class: "card"}, h("h3", {}, "Fields"));
+  if (isObj(obj)) fields.append(objectEditor(obj, inList && isReviewable(secPath) ? new Set(["review"]) : new Set()));
+  else fields.append(h("div", {class: "muted"}, "This entry is not a mapping."));
+  ed.append(fields);
+  ed.scrollTop = scroll;
+  ed.querySelectorAll("textarea").forEach(autosize);
+  updateReviewStatusCard();
+}
+function moveItem(list, i, d){
+  [list[i], list[i + d]] = [list[i + d], list[i]];
+  S.sel = [...S.sel.slice(0, -1), i + d]; structureChanged();
+}
+
+// generic editor: every key of obj, by value type
+function objectEditor(obj, skip){
+  const box = h("div");
+  for (const key of Object.keys(obj)){
+    if (skip && skip.has(key)) continue;
+    box.append(h("div", {class: "row"},
+      h("label", {title: key}, key),
+      valueEditor(obj, key),
+      h("button", {class: "icon danger", title: `Remove field "${key}"`, onclick: () => {
+        if (!confirm(`Remove the field "${key}"?`)) return; delete obj[key]; structureChanged(); }}, "×")));
+  }
+  const keyIn = h("input", {placeholder: "new field name"});
+  const typeSel = h("select", {}, h("option", {value: "text"}, "Text"), h("option", {value: "list"}, "List of text"),
+                    h("option", {value: "object"}, "Group of fields"));
+  box.append(h("div", {class: "addfield"}, keyIn, typeSel, h("button", {onclick: () => {
+    const k = keyIn.value.trim(); if (!k) return;
+    if (k in obj){ toast(`"${k}" already exists`, true); return; }
+    obj[k] = typeSel.value === "list" ? [] : typeSel.value === "object" ? {} : ""; structureChanged(); }}, "Add field")));
+  return box;
+}
+function valueEditor(obj, key){
+  const v = obj[key];
+  if (Array.isArray(v)){
+    if (v.length && v.every(isObj)) return objListEditor(v, key);
+    return scalarListEditor(v);
+  }
+  if (isObj(v)) return h("div", {class: "nest"}, objectEditor(v));
+  if (typeof v === "boolean") return h("div", {}, h("input", {type: "checkbox", checked: v, style: "width:auto",
+    onchange: e => { obj[key] = e.target.checked; changed(); }}));
+  return scalarInput(obj, key);
+}
+function scalarInput(obj, key, opts = {}){
+  const v = obj[key];
+  const set = val => {
+    if (typeof v === "number" && val !== "" && !isNaN(Number(val))) val = Number(val);
+    if (opts.dropEmpty && val === "") delete obj[key]; else obj[key] = val;
+    changed();
+    if (key === "name" || key === "version") renderTreeSoon();
+  };
+  const sval = v === null || v === undefined ? "" : String(v);
+  if (DATE_KEYS.has(key) || opts.date)
+    return h("input", {type: "date", value: sval, oninput: e => set(e.target.value)});
+  if (opts.options || key === "type"){
+    const options = opts.options || CDX_TYPES;
+    const all = options.includes(sval) || sval === "" ? options : [sval, ...options];
+    return h("select", {onchange: e => set(e.target.value)},
+      opts.options ? h("option", {value: ""}, "—") : null,
+      all.map(o => h("option", {value: o, selected: o === sval}, o)));
+  }
+  if (LONG_KEYS.has(key) || sval.length > 90 || sval.includes("\n") || opts.long)
+    return h("textarea", {value: sval, placeholder: opts.placeholder,
+      oninput: e => { autosize(e.target); set(e.target.value); }});
+  return h("input", {value: sval, placeholder: opts.placeholder, oninput: e => set(e.target.value)});
+}
+let treeTimer;
+function renderTreeSoon(){ clearTimeout(treeTimer); treeTimer = setTimeout(() => {
+  renderTree(); const t = document.querySelector(".editor-h h2"), o = getAt(S.sel);
+  if (t && isObj(o) && typeof S.sel.at(-1) === "number") t.textContent = itemLabel(o, S.sel.at(-1)); }, 250); }
+
+function scalarListEditor(list){
+  const box = h("div");
+  list.forEach((item, i) => {
+    const sval = String(item ?? "");
+    const input = sval.length > 90 || sval.includes("\n")
+      ? h("textarea", {value: sval, oninput: e => { autosize(e.target); list[i] = e.target.value; changed(); }})
+      : h("input", {value: sval, oninput: e => { list[i] = e.target.value; changed(); }});
+    box.append(h("div", {class: "list-item"}, input,
+      h("button", {class: "icon danger", title: "Remove", onclick: () => { list.splice(i, 1); structureChanged(); }}, "×")));
+  });
+  box.append(h("button", {class: "link small", onclick: () => { list.push(""); structureChanged(); }}, "+ Add item"));
+  return box;
+}
+function objListEditor(list, key){
+  const box = h("div");
+  list.forEach((item, i) => {
+    box.append(h("div", {class: "subcard"},
+      h("div", {class: "subcard-h"}, h("span", {class: "sp"}, itemLabel(item, i)),
+        h("button", {class: "icon danger", title: "Remove", onclick: () => { list.splice(i, 1); structureChanged(); }}, "×")),
+      objectEditor(item)));
+  });
+  box.append(h("button", {class: "link small", onclick: () => {
+    list.push(Object.fromEntries(Object.keys(list[0] || {name: ""}).map(k => [k, blankLike(list[0]?.[k])])));
+    structureChanged(); }}, `+ Add ${key} entry`));
+  return box;
+}
+
+// ---------------------------------------------------------------------------
+// review card (component editor)
+// ---------------------------------------------------------------------------
+function reviewCard(comp){
+  const card = h("div", {class: "card", id: "reviewCard"});
+  const title = h("h3", {}, "Review", h("span", {id: "reviewBadge"}), h("span", {class: "sp"}));
+  card.append(title);
+  if (!isObj(comp.review)){
+    card.append(h("p", {class: "muted small"}, "Not tracked yet. Starting tracking records the version this product ships now as the baseline, so later upstream releases can be assessed against it."),
+      h("button", {class: "primary", onclick: () => {
+        comp.review = baselineReview(comp, localStorage.getItem("reviewer") || "");
+        structureChanged(); }}, "Start review tracking"));
+    return card;
+  }
+  const rv = comp.review;
+  card.append(h("div", {id: "reviewStatus", class: "small", style: "margin-bottom:10px"}));
+  card.append(h("div", {class: "grid", style: "margin-bottom:12px"},
+    gField("Latest available upstream", scalarInput(rv, "latest_available", {dropEmpty: true, placeholder: "e.g. 1.2.0"})),
+    gField("Next review (blank = last held + interval)", scalarInput(rv, "next_review", {dropEmpty: true, date: true})),
+    gField("Notes", scalarInput(rv, "notes", {dropEmpty: true}), "w2")));
+
+  // reviews held
+  rv.history = Array.isArray(rv.history) ? rv.history : [];
+  const hist = h("table", {class: "t"}, h("tr", {}, ["Held", "Due (optional)", "Reviewed by", "Outcome", ""].map(x => h("th", {}, x))));
+  rv.history.forEach((e, i) => hist.append(h("tr", {},
+    h("td", {style: "width:150px"}, scalarInput(e, "held", {date: true})),
+    h("td", {style: "width:150px"}, scalarInput(e, "due", {date: true, dropEmpty: true})),
+    h("td", {style: "width:130px"}, scalarInput(e, "reviewed_by")),
+    h("td", {}, scalarInput(e, "outcome", {long: true, placeholder: "What was looked at and decided"})),
+    h("td", {style: "width:34px"}, h("button", {class: "icon danger", title: "Remove", onclick: () => { rv.history.splice(i, 1); structureChanged(); }}, "×")))));
+  card.append(h("div", {style: "display:flex;align-items:center;gap:8px;margin:4px 0"}, h("b", {class: "small"}, "Reviews held"),
+    h("span", {class: "sp", style: "flex:1"}),
+    h("button", {onclick: () => { const last = rv.history.at(-1);
+      rv.history.push({held: today(), reviewed_by: last ? last.reviewed_by || "" : "", outcome: ""}); structureChanged(); }}, "+ Record a review held today")));
+  card.append(rv.history.length ? hist : h("p", {class: "muted small"}, "No reviews recorded yet."));
+
+  // upstream release assessments
+  rv.upstream_releases = Array.isArray(rv.upstream_releases) ? rv.upstream_releases : [];
+  card.append(h("div", {style: "display:flex;align-items:center;gap:8px;margin:16px 0 4px"},
+    h("b", {class: "small"}, "Upstream release assessments"), h("span", {class: "muted small"}, "oldest first"),
+    h("span", {style: "flex:1"}),
+    h("button", {onclick: () => { rv.upstream_releases.push(newAssessment(localStorage.getItem("reviewer") || ""));
+      structureChanged(); }}, "+ Assess a release")));
+  if (!rv.upstream_releases.length) card.append(h("p", {class: "muted small"}, "No releases assessed yet."));
+  rv.upstream_releases.forEach((r, i) => card.append(releaseEditor(rv.upstream_releases, r, i, comp)));
+  return card;
+}
+// The version shipped when tracking starts is the baseline: adopted, and
+// already in the product (so not shown as a planned upgrade).
+function baselineReview(comp, reviewer){
+  const rel = {version: comp.version, assessed: today(), decision: "adopt",
+    adopted_in: (S.doc.product && S.doc.product.version) || "before review tracking",
+    rationale: "Baseline at start of review tracking"};
+  if (reviewer) rel.assessed_by = reviewer;
+  return {history: [], latest_available: comp.version || undefined,
+          upstream_releases: comp.version && comp.version !== "unknown" ? [rel] : []};
+}
+function newAssessment(reviewer){
+  const r = {version: "", assessed: today(), decision: "", rationale: ""};
+  if (reviewer) r.assessed_by = reviewer;
+  return r;
+}
+function gField(label, input, cls){ return h("div", {class: cls || ""}, h("label", {}, label), input); }
+function releaseEditor(list, r, i, comp){
+  const dec = r.decision || "";
+  const status = dec === "adopt" ? (r.adopted_in ? `adopted in firmware ${r.adopted_in}` : "planned") : dec;
+  const securityInput = h("input", {value: (r.security || []).join(", "), placeholder: "CVE-…, comma separated",
+    oninput: e => { const v = e.target.value.split(",").map(s => s.trim()).filter(Boolean);
+      if (v.length) r.security = v; else delete r.security; changed(); }});
+  return h("div", {class: "subcard"},
+    h("div", {class: "subcard-h"},
+      h("b", {style: "color:var(--text)"}, r.version || "(no version)"),
+      dec ? h("span", {class: "badge " + (dec === "adopt" && !r.adopted_in ? "planned" : dec)}, status) : h("span", {class: "badge bad"}, "no decision"),
+      r.version && r.version === comp.version ? h("span", {class: "badge ok"}, "shipped") : null,
+      h("span", {class: "sp"}),
+      h("button", {class: "icon", title: "Move up", disabled: i === 0, onclick: () => { [list[i-1], list[i]] = [list[i], list[i-1]]; structureChanged(); }}, "↑"),
+      h("button", {class: "icon", title: "Move down", disabled: i === list.length - 1, onclick: () => { [list[i+1], list[i]] = [list[i], list[i+1]]; structureChanged(); }}, "↓"),
+      h("button", {class: "icon danger", title: "Remove", onclick: () => { if (confirm(`Remove the assessment of ${r.version || "this release"}?`)) { list.splice(i, 1); structureChanged(); }}}, "×")),
+    h("div", {class: "grid"},
+      gField("Version", scalarInput(r, "version")),
+      gField("Released", scalarInput(r, "released", {date: true, dropEmpty: true})),
+      gField("Assessed", scalarInput(r, "assessed", {date: true, dropEmpty: true})),
+      gField("Assessed by", scalarInput(r, "assessed_by", {dropEmpty: true})),
+      gField("Decision", (() => { const s = scalarInput(r, "decision", {options: ["adopt", "skip", "defer"]});
+        s.addEventListener("change", () => setTimeout(rerender)); return s; })()),
+      gField("Ticket", scalarInput(r, "ticket", {dropEmpty: true})),
+      gField("Adopted in firmware (blank while planned)", (() => { const s = scalarInput(r, "adopted_in", {dropEmpty: true});
+        s.addEventListener("change", () => setTimeout(rerender)); return s; })(), "w2"),
+      gField("Rationale - why this decision", scalarInput(r, "rationale", {long: true}), "w4"),
+      gField("What changed upstream", scalarInput(r, "changes", {long: true, dropEmpty: true}), "w2"),
+      gField("Security fixes", securityInput),
+      gField("Release notes URL", scalarInput(r, "release_notes", {dropEmpty: true}))));
+}
+function updateReviewStatusCard(){
+  const box = $("reviewStatus"), badge = $("reviewBadge");
+  const comp = S.sel && getAt(S.sel);
+  if (!comp || !isObj(comp)) return;
+  const r = S.review[comp.name];
+  if (badge) badge.replaceChildren(r ? h("span", {class: "badge " + slug(r.status)}, r.status) : "");
+  if (!box) return;
+  if (S.reviewError){ box.replaceChildren(h("span", {class: "muted"}, S.reviewError)); return; }
+  if (!r){ box.replaceChildren(); return; }
+  box.replaceChildren(
+    h("span", {}, `Last reviewed ${r.last_reviewed || "never"}${r.reviewed_by ? " by " + r.reviewed_by : ""} · next review ${r.next_review || "not scheduled"}`),
+    r.issues.length ? h("ul", {class: "issues"}, r.issues.map(x => h("li", {}, x))) : h("div", {style: "color:var(--ok)"}, "No issues."));
+}
+
+// ---------------------------------------------------------------------------
+// review tab
+// ---------------------------------------------------------------------------
+function renderReview(){
+  if (S.session) return renderSession();
+  const page = $("review"); page.replaceChildren();
+  if (S.reviewError){ page.append(h("div", {class: "banner bad"}, S.reviewError)); return; }
+  const rows = Object.values(S.review);
+  const reviewer = h("input", {placeholder: "Your name or initials", value: localStorage.getItem("reviewer") || "", style: "width:200px"});
+  const scope = h("select", {style: "width:auto"},
+    h("option", {value: "due"}, "Components due, overdue or never reviewed"),
+    h("option", {value: "all"}, "All third-party components"));
+  page.append(h("div", {class: "card"},
+    h("h3", {}, "Guided review"),
+    h("p", {class: "muted small", style: "margin:0 0 8px"},
+      "Steps through one component at a time: check what upstream has released, assess each new release (adopt, skip or defer, and why), then record the review as held today."),
+    h("div", {class: "toolbar", style: "margin:0"}, h("label", {}, "Reviewer"), reviewer, scope,
+      h("button", {class: "primary", onclick: () => startSession(rows.map(r => r.name), reviewer.value, scope.value)}, "Start review"))));
+  const count = st => rows.filter(r => r.status === st).length;
+  const issues = rows.reduce((n, r) => n + r.issues.length, 0);
+  page.append(h("p", {class: "muted small", style: "margin-top:0"},
+    "Third-party components only, checked the same way as the review report (python -m sbom_tools.review_report). Includes unsaved edits."),
+    h("div", {class: "stats"},
+      [["Current", count("Current")], ["Due soon", count("Due soon")], ["Overdue", count("Overdue")],
+       ["Never reviewed", count("Never reviewed")], ["Issues", issues]].map(([l, n]) =>
+        h("div", {class: "stat"}, h("b", {style: l === "Overdue" && n || l === "Issues" && n ? "color:var(--bad)" : ""}, n), h("span", {}, l)))));
+  const t = h("table", {class: "t"}, h("tr", {}, ["Component", "Ships", "Latest available", "Last reviewed", "Next review", "Status", "Issues", ""].map(x => h("th", {}, x))));
+  for (const r of rows){
+    const open = S.reviewOpen === r.name;
+    t.append(h("tr", {class: "click" + (open ? " sel" : ""), onclick: () => { S.reviewOpen = open ? null : r.name; renderReview(); }},
+      h("td", {}, h("b", {}, r.name), h("div", {class: "muted small"}, r.group)),
+      h("td", {class: "mono"}, r.ships), h("td", {class: "mono"}, r.latest_available || "–"),
+      h("td", {}, r.last_reviewed || "–"), h("td", {}, r.next_review || "–"),
+      h("td", {}, h("span", {class: "badge " + slug(r.status)}, r.status)),
+      h("td", {}, r.issues.length ? h("span", {class: "badge bad"}, r.issues.length) : "–"),
+      h("td", {style: "white-space:nowrap"},
+        h("button", {class: "link", onclick: e => { e.stopPropagation(); startSession([r.name], localStorage.getItem("reviewer") || "", "all"); }}, "Review"),
+        " · ",
+        h("button", {class: "link", onclick: e => { e.stopPropagation(); editComponent(r.name); }}, "Edit"))));
+    if (open) t.append(h("tr", {}, h("td", {colspan: 8, style: "background:#fbfbfc"}, reviewDetail(r))));
+  }
+  page.append(t);
+}
+function reviewDetail(r){
+  return h("div", {style: "padding:6px 4px 10px"},
+    r.issues.length ? h("ul", {class: "issues", style: "margin-bottom:10px"}, r.issues.map(x => h("li", {}, x))) : null,
+    h("div", {class: "split"},
+      h("div", {class: "left"}, h("b", {class: "small"}, "Reviews held"),
+        r.history.length ? h("ul", {class: "timeline"}, r.history.map(e => h("li", {},
+          h("b", {}, e.held), e.due ? h("span", {class: "muted small"}, ` (due ${e.due}${e.days_late ? `, ${e.days_late} day(s) late` : ", on time"})`) : null,
+          e.reviewed_by ? ` · ${e.reviewed_by}` : "", e.outcome ? h("div", {class: "small"}, e.outcome) : null)))
+          : h("div", {class: "muted small"}, "None recorded.")),
+      h("div", {class: "left"}, h("b", {class: "small"}, "Release assessments"),
+        r.releases.length ? h("ul", {class: "timeline"}, r.releases.map(x => h("li", {},
+          h("b", {class: "mono"}, x.version), " ",
+          h("span", {class: "badge " + (x.planned ? "planned" : x.decision)}, x.planned ? "adopt (planned)" : x.decision || "no decision"),
+          x.adopted_in ? h("span", {class: "muted small"}, ` firmware ${x.adopted_in}`) : null,
+          x.ticket ? h("span", {class: "muted small"}, ` · ${x.ticket}`) : null,
+          x.rationale ? h("div", {class: "small"}, x.rationale) : null,
+          x.security.length ? h("div", {class: "small", style: "color:var(--bad)"}, x.security.join(", ")) : null)))
+          : h("div", {class: "muted small"}, "None recorded."))));
+}
+// ---------------------------------------------------------------------------
+// guided review: one component at a time
+// ---------------------------------------------------------------------------
+const STATUS_ORDER = {"Overdue": 0, "Never reviewed": 1, "Due soon": 2, "Not scheduled": 3, "Current": 4};
+function findComponent(name){
+  for (const sec of sections()) if (sec.list && isReviewable(sec.path)){
+    const c = getAt(sec.path).find(x => isObj(x) && x.name === name);
+    if (c) return c;
+  }
+  return null;
+}
+function startSession(names, reviewer, scope){
+  reviewer = (reviewer || "").trim();
+  if (reviewer) localStorage.setItem("reviewer", reviewer);
+  let queue = names.filter(n => S.review[n]);
+  if (scope === "due") queue = queue.filter(n => S.review[n].status !== "Current");
+  queue.sort((a, b) => (STATUS_ORDER[S.review[a].status] ?? 9) - (STATUS_ORDER[S.review[b].status] ?? 9));
+  if (!queue.length){ toast("Nothing to review: every component is current."); return; }
+  // remember each component's due date as it stands now - completing the
+  // review moves next_review on, but the history should record what was due
+  const due = Object.fromEntries(queue.map(n => [n, S.review[n].next_review || ""]));
+  S.session = {queue, i: 0, reviewer, due, done: {}, outcome: {}};
+  renderReview();
+}
+function sessionComponent(){ return findComponent(S.session.queue[S.session.i]); }
+function releasesAssessedToday(rv){
+  return (rv?.upstream_releases || []).filter(r => r.assessed === today());
+}
+function suggestedOutcome(comp){
+  const rs = releasesAssessedToday(comp.review);
+  if (!rs.length) return `No new upstream releases since the last review; ships ${comp.version || "unknown"}.`;
+  return "Assessed " + rs.map(r => `${r.version || "?"} (${r.decision || "undecided"}${r.ticket ? ", " + r.ticket : ""})`).join(", ") + ".";
+}
+function renderSession(){
+  const page = $("review"); page.replaceChildren();
+  const ss = S.session, name = ss.queue[ss.i], comp = findComponent(name);
+  const go = i => { ss.i = i; renderReview(); $("review").scrollTop = 0; };
+  page.append(h("div", {class: "toolbar"},
+    h("b", {}, `Reviewing ${ss.i + 1} of ${ss.queue.length}`),
+    h("span", {class: "muted small"}, `${Object.keys(ss.done).length} completed`),
+    h("span", {style: "flex:1"}),
+    h("button", {disabled: ss.i === 0, onclick: () => go(ss.i - 1)}, "← Previous"),
+    h("button", {disabled: ss.i === ss.queue.length - 1, onclick: () => go(ss.i + 1)}, "Skip →"),
+    h("button", {onclick: () => { S.session = null; renderReview();
+      if (S.dirty) toast("Review finished - remember to Save to write it to components.yaml"); }}, "Finish")));
+  page.append(h("div", {class: "small", style: "margin-bottom:12px;display:flex;gap:6px;flex-wrap:wrap"},
+    ss.queue.map((n, i) => h("button", {class: "icon" + (i === ss.i ? " primary" : ""), title: n,
+      style: ss.done[n] ? "border-color:var(--ok)" : "", onclick: () => go(i)},
+      (ss.done[n] ? "✓ " : "") + (n.length > 22 ? n.slice(0, 21) + "…" : n)))));
+  if (!comp){ page.append(h("div", {class: "banner bad"}, `"${name}" is no longer in components.yaml.`)); return; }
+
+  // 1. where it stands
+  const st = h("div", {class: "card"},
+    h("h3", {}, comp.name, h("span", {id: "sessBadge"}), h("span", {class: "sp"}),
+      h("button", {class: "link small", onclick: () => editComponent(comp.name)}, "Edit all fields")),
+    h("dl", {class: "kv"},
+      h("dt", {}, "ships"), h("dd", {class: "mono"}, comp.version || "unknown"),
+      h("dt", {}, "supplier"), h("dd", {}, comp.supplier || "–",
+        comp.supplier_url ? [" · ", h("a", {href: comp.supplier_url, target: "_blank", rel: "noopener"}, comp.supplier_url)] : null),
+      comp.purl ? [h("dt", {}, "purl"), h("dd", {class: "mono"}, comp.purl)] : null,
+      h("dt", {}, "location"), h("dd", {}, comp.location || "–")),
+    h("div", {id: "sessStatus", class: "small", style: "margin-top:8px"}));
+  page.append(st);
+
+  if (!isObj(comp.review)){
+    page.append(h("div", {class: "card"}, h("h3", {}, "1. Start tracking"),
+      h("p", {class: "muted small"}, `This component has never been reviewed. Starting records the version it ships now (${comp.version || "unknown"}) as the baseline that later releases are assessed against.`),
+      h("button", {class: "primary", onclick: () => {
+        comp.review = baselineReview(comp, ss.reviewer);
+        structureChanged(); }}, "Start tracking")));
+    return;
+  }
+  const rv = comp.review;
+  rv.upstream_releases = Array.isArray(rv.upstream_releases) ? rv.upstream_releases : [];
+  rv.history = Array.isArray(rv.history) ? rv.history : [];
+
+  // 2. check upstream
+  const earlier = rv.upstream_releases.filter(r => r.assessed !== today());
+  page.append(h("div", {class: "card"}, h("h3", {}, "1. Check upstream"),
+    h("p", {class: "muted small", style: "margin-top:0"}, "Look at the supplier's releases and record the newest one available. Every release newer than the last one assessed needs an assessment below."),
+    h("div", {class: "grid"}, gField("Latest available upstream", scalarInput(rv, "latest_available", {dropEmpty: true, placeholder: "e.g. 1.2.0"}))),
+    earlier.length ? h("details", {open: earlier.length <= 4}, h("summary", {}, `Previously assessed releases (${earlier.length})`),
+      h("ul", {class: "timeline"}, earlier.map(r => h("li", {}, h("b", {class: "mono"}, r.version || "?"), " ",
+        h("span", {class: "badge " + (r.decision === "adopt" && !r.adopted_in ? "planned" : r.decision)}, r.decision || "no decision"),
+        h("span", {class: "muted small"}, ` assessed ${r.assessed || "?"}`), r.rationale ? h("div", {class: "small"}, r.rationale) : null))))
+      : h("p", {class: "muted small"}, "No earlier assessments.")));
+
+  // 3. assess new releases
+  const todays = rv.upstream_releases.map((r, i) => [r, i]).filter(([r]) => r.assessed === today());
+  page.append(h("div", {class: "card"},
+    h("h3", {}, "2. Assess new releases", h("span", {class: "sp"}),
+      h("button", {onclick: () => { rv.upstream_releases.push(newAssessment(ss.reviewer)); structureChanged(); }}, "+ Assess a release")),
+    todays.length ? todays.map(([r, i]) => releaseEditor(rv.upstream_releases, r, i, comp))
+      : h("p", {class: "muted small", style: "margin:0"}, "Nothing assessed in this review. If upstream has released nothing new, go straight to step 3.")));
+
+  // 4. complete
+  const heldToday = rv.history.find(e => e.held === today());
+  if (!(name in ss.outcome)) ss.outcome[name] = heldToday?.outcome || "";
+  const outcome = h("textarea", {value: ss.outcome[name], placeholder: suggestedOutcome(comp),
+    oninput: e => { ss.outcome[name] = e.target.value; autosize(e.target); }});
+  page.append(h("div", {class: "card"}, h("h3", {}, "3. Complete the review"),
+    h("p", {class: "muted small", style: "margin-top:0"},
+      `Records a review held today (${today()})${ss.due[name] ? `, due ${ss.due[name]}` : ""}${ss.reviewer ? ` by ${ss.reviewer}` : ""}.`,
+      heldToday ? " A review is already recorded for today; completing again updates it." : ""),
+    gField("Outcome (leave blank to use the suggestion shown)", outcome),
+    h("div", {class: "toolbar", style: "margin:10px 0 0"},
+      h("button", {class: "primary", onclick: () => completeComponent(comp)},
+        ss.i < ss.queue.length - 1 ? "Complete and go to next component" : "Complete review"))));
+  updateSessionStatus();
+}
+function completeComponent(comp){
+  const ss = S.session, name = comp.name, rv = comp.review;
+  const undecided = releasesAssessedToday(rv).filter(r => !r.version || !["adopt", "skip", "defer"].includes(r.decision) || !r.rationale);
+  if (undecided.length && !confirm(`${undecided.length} release(s) assessed today have no version, decision or rationale. Complete anyway?`)) return;
+  const entry = {held: today()};
+  if (ss.due[name]) entry.due = ss.due[name];
+  if (ss.reviewer) entry.reviewed_by = ss.reviewer;
+  entry.outcome = (ss.outcome[name] || "").trim() || suggestedOutcome(comp);
+  const existing = rv.history.findIndex(e => e.held === today());
+  if (existing >= 0) rv.history[existing] = entry; else rv.history.push(entry);
+  ss.done[name] = true;
+  if (ss.i < ss.queue.length - 1) ss.i++;
+  else toast("All components in this review are done - Save to write it to components.yaml");
+  structureChanged();
+  $("review").scrollTop = 0;
+}
+function updateSessionStatus(){
+  const box = $("sessStatus"), badge = $("sessBadge");
+  if (!box || !S.session) return;
+  const r = S.review[S.session.queue[S.session.i]];
+  if (!r) return;
+  badge.replaceChildren(h("span", {class: "badge " + slug(r.status)}, r.status));
+  box.replaceChildren(
+    h("span", {}, `Last reviewed ${r.last_reviewed || "never"} · next review ${r.next_review || "not scheduled"}`),
+    r.issues.length ? h("ul", {class: "issues"}, r.issues.map(x => h("li", {}, x))) : h("div", {style: "color:var(--ok)"}, "No issues."));
+}
+
+function editComponent(name){
+  for (const sec of sections()) if (sec.list){
+    const i = getAt(sec.path).findIndex(c => isObj(c) && c.name === name);
+    if (i >= 0){ S.sel = [...sec.path, i]; showTab("components"); renderTree(); renderEditor();
+      setTimeout(() => $("reviewCard")?.scrollIntoView({block: "start"})); return; }
+  }
+}
+
+// ---------------------------------------------------------------------------
+// SBOM / CBOM tabs
+// ---------------------------------------------------------------------------
+function bomToolbar(kind){
+  const ver = h("input", {id: kind + "Ver", value: (S.doc?.product?.version) || "preview", style: "width:120px", title: "Firmware version to stamp on the document"});
+  const nested = h("input", {type: "checkbox", id: kind + "Nested", style: "width:auto"});
+  const file = h("input", {type: "file", accept: ".json,application/json", style: "display:none", onchange: e => openFile(kind, e.target.files[0])});
+  const cur = S.boms[kind];
+  return h("div", {class: "toolbar"},
+    h("label", {}, "Version"), ver,
+    h("label", {style: "display:flex;gap:4px;align-items:center"}, nested, "Nested assemblies"),
+    h("button", {class: "primary", onclick: () => generate(kind)}, "Generate from current edits"),
+    h("button", {onclick: () => file.click()}, "Open a .cdx.json file…"), file,
+    cur && cur.bom ? h("button", {onclick: () => download(kind)}, "Download JSON") : null,
+    cur ? h("span", {class: "muted small"}, cur.source) : null);
+}
+async function generate(kind){
+  try{
+    const d = await api("POST", "/api/generate", {doc: S.doc, version: $(kind + "Ver").value.trim(), nested: $(kind + "Nested").checked});
+    const src = `Generated ${new Date().toLocaleTimeString()} from ${S.dirty ? "unsaved edits" : "components.yaml"}`;
+    S.boms.sbom = {bom: d.sbom, errors: d.sbom_errors, warnings: d.warnings.filter(w => !w.startsWith("CBOM")), source: src};
+    S.boms.cbom = {bom: d.cbom, errors: d.cbom_errors, warnings: d.warnings.filter(w => w.startsWith("CBOM")), source: src};
+    S.bomSel = {sbom: null, cbom: null};
+    renderBom(kind);
+  }catch(e){ toast(e.message, true); }
+}
+function openFile(kind, f){
+  if (!f) return;
+  f.text().then(t => {
+    let bom; try{ bom = JSON.parse(t); }catch(e){ toast("Not valid JSON: " + e.message, true); return; }
+    if (bom.bomFormat !== "CycloneDX") toast("This doesn't look like a CycloneDX document", true);
+    S.boms[kind] = {bom, errors: "", warnings: [], source: `Opened ${f.name} (not re-validated)`};
+    S.bomSel[kind] = null; renderBom(kind);
+  });
+}
+function download(kind){
+  const b = S.boms[kind].bom, v = b?.metadata?.component?.version || "preview";
+  const a = h("a", {href: URL.createObjectURL(new Blob([JSON.stringify(b, null, 2)], {type: "application/json"})),
+                    download: `${kind}-${v}.cdx.json`});
+  document.body.append(a); a.click(); a.remove();
+}
+function flatComponents(list, parent, out = []){
+  for (const c of list || []){ out.push({c, parent}); if (c.components) flatComponents(c.components, c, out); }
+  return out;
+}
+const prop = (c, name) => (c.properties || []).find(p => p.name === name)?.value || "";
+// review properties are written as <namespace>:review:<name>
+const reviewProp = (c, name) => (c.properties || []).find(p => p.name.endsWith(":review:" + name))?.value || "";
+function licenceText(c){ return (c.licenses || []).map(l => l.license?.id || l.license?.name || l.expression || "").join(", "); }
+
+function renderBom(kind){
+  const page = $(kind); page.replaceChildren(bomToolbar(kind));
+  const cur = S.boms[kind];
+  if (!cur){ page.append(h("div", {class: "empty"}, `Generate the ${kind.toUpperCase()} from the current components.yaml edits, or open an existing .cdx.json file.`)); return; }
+  if (cur.bom === null || cur.bom === undefined){
+    page.append(h("div", {class: "banner warn"}, cur.warnings.map(w => h("div", {}, w)),
+      h("div", {style: "margin-top:6px"}, "Nothing to show: generate_sbom.py writes no CBOM when there are no crypto assets.")));
+    return;
+  }
+  const bom = cur.bom;
+  if (cur.errors) page.append(h("div", {class: "banner bad"}, "Not valid CycloneDX 1.6 - generate_sbom.py would refuse to write this file:", h("pre", {}, cur.errors)));
+  else if (cur.source.startsWith("Generated")) page.append(h("div", {class: "banner ok"}, "Valid CycloneDX 1.6."));
+  if (cur.warnings.length) page.append(h("div", {class: "banner warn"}, cur.warnings.map(w => h("div", {}, w))));
+
+  const md = bom.metadata || {}, mc = md.component || {};
+  const all = flatComponents(bom.components);
+  page.append(h("div", {class: "stats"},
+    h("div", {class: "stat"}, h("b", {style: "font-size:15px"}, mc.name || "–"), h("span", {}, `version ${mc.version || "–"}`)),
+    h("div", {class: "stat"}, h("b", {}, all.length), h("span", {}, "components")),
+    h("div", {class: "stat"}, h("b", {style: "font-size:15px"}, bom.specVersion ? `CycloneDX ${bom.specVersion}` : "–"), h("span", {}, (md.timestamp || "").replace("T", " ").slice(0, 19))),
+    kind === "sbom" ? h("div", {class: "stat"}, h("b", {}, all.filter(x => x.c.version === "unknown").length), h("span", {}, "unknown versions")) : null));
+
+  const filter = h("input", {placeholder: "Filter…", value: S.bomFilter[kind], style: "max-width:320px",
+    oninput: e => { S.bomFilter[kind] = e.target.value; drawTable(); }});
+  const left = h("div", {class: "left"}, h("div", {class: "toolbar"}, filter));
+  const tableBox = h("div"); left.append(tableBox);
+  const detail = h("div", {class: "detail card"});
+  page.append(h("div", {class: "split"}, left, detail));
+
+  // which component provides each crypto asset (CBOM dependencies.provides)
+  const byRef = Object.fromEntries(all.map(x => [x.c["bom-ref"], x.c]));
+  const providedBy = {};
+  for (const d of bom.dependencies || []) for (const r of d.provides || [])
+    providedBy[r] = (providedBy[r] ? providedBy[r] + ", " : "") + (byRef[d.ref]?.name || d.ref);
+
+  const cols = kind === "sbom"
+    ? [["Name", c => h("b", {}, c.name)], ["Version", c => h("span", {class: "mono"}, c.version || "")], ["Type", c => c.type],
+       ["Group", c => prop(c, "cdx:group")], ["Supplier", c => c.supplier?.name || ""], ["Licence", licenceText],
+       ["Next review", c => reviewProp(c, "nextReview") || h("span", {class: "muted"}, "–")]]
+    : [["Name", c => h("b", {}, c.name)], ["Asset", c => c.cryptoProperties?.assetType || h("span", {class: "muted"}, c.type)],
+       ["Primitive / material", c => c.cryptoProperties?.algorithmProperties?.primitive || c.cryptoProperties?.relatedCryptoMaterialProperties?.type || ""],
+       ["Curve / params", c => [c.cryptoProperties?.algorithmProperties?.curve, c.cryptoProperties?.algorithmProperties?.parameterSetIdentifier].filter(Boolean).join(" · ")],
+       ["Mode", c => c.cryptoProperties?.algorithmProperties?.mode || ""],
+       ["Functions", c => (c.cryptoProperties?.algorithmProperties?.cryptoFunctions || []).join(", ")],
+       ["Provided by", c => providedBy[c["bom-ref"]] || ""]];
+
+  function drawTable(){
+    const q = S.bomFilter[kind].toLowerCase();
+    const rows = all.filter(({c}) => !q || JSON.stringify(c).toLowerCase().includes(q));
+    const t = h("table", {class: "t"}, h("tr", {}, cols.map(([n]) => h("th", {}, n))));
+    for (const {c} of rows){
+      const sel = S.bomSel[kind] === c["bom-ref"];
+      t.append(h("tr", {class: "click" + (sel ? " sel" : ""), onclick: () => { S.bomSel[kind] = c["bom-ref"]; drawTable(); drawDetail(); }},
+        cols.map(([, f]) => h("td", {}, f(c)))));
+    }
+    tableBox.replaceChildren(t, rows.length ? "" : h("div", {class: "empty"}, "No matches."));
+  }
+  function drawDetail(){
+    const c = byRef[S.bomSel[kind]];
+    if (!c){ detail.replaceChildren(h("div", {class: "muted small"}, "Select a row to see its details."),
+      h("details", {}, h("summary", {}, "Whole document as JSON"), h("pre", {class: "json"}, JSON.stringify(bom, null, 2)))); return; }
+    const simple = Object.entries(c).filter(([k, v]) => typeof v !== "object");
+    const deps = (bom.dependencies || []).find(d => d.ref === c["bom-ref"]);
+    const parents = (bom.dependencies || []).filter(d => (d.dependsOn || []).includes(c["bom-ref"])).map(d => byRef[d.ref]?.name || d.ref);
+    detail.replaceChildren(h("div", {},
+      h("h3", {}, c.name),
+      h("dl", {class: "kv"}, simple.map(([k, v]) => [h("dt", {}, k), h("dd", {}, String(v))]),
+        c.supplier ? [h("dt", {}, "supplier"), h("dd", {}, c.supplier.name || "")] : null,
+        c.licenses ? [h("dt", {}, "licence"), h("dd", {}, licenceText(c))] : null,
+        parents.length ? [h("dt", {}, "part of"), h("dd", {}, parents.join(", "))] : null,
+        deps?.dependsOn?.length ? [h("dt", {}, "contains"), h("dd", {}, deps.dependsOn.map(r => byRef[r]?.name || r).join(", "))] : null,
+        providedBy[c["bom-ref"]] ? [h("dt", {}, "provided by"), h("dd", {}, providedBy[c["bom-ref"]])] : null),
+      (c.externalReferences || []).length ? h("div", {style: "margin-top:10px"}, h("b", {class: "small"}, "Links"),
+        c.externalReferences.map(r => h("div", {class: "small"}, `${r.type}: `, h("a", {href: r.url, target: "_blank", rel: "noopener"}, r.url)))) : null,
+      (c.properties || []).length ? h("div", {style: "margin-top:10px"}, h("b", {class: "small"}, "Properties"),
+        h("dl", {class: "kv", style: "margin-top:4px"}, c.properties.map(p => [h("dt", {}, p.name.replace(/^[^:]+:review:/, "review:")), h("dd", {}, p.value)]))) : null,
+      c.cryptoProperties ? h("div", {style: "margin-top:10px"}, h("b", {class: "small"}, "Crypto properties"), h("pre", {class: "json"}, JSON.stringify(c.cryptoProperties, null, 2))) : null,
+      h("details", {}, h("summary", {}, "Raw JSON"), h("pre", {class: "json"}, JSON.stringify(c, null, 2)))));
+  }
+  drawTable(); drawDetail();
+}
+
+// ---------------------------------------------------------------------------
+// tabs, keys, start
+// ---------------------------------------------------------------------------
+function showTab(name){
+  document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("on", b.dataset.tab === name));
+  document.querySelectorAll(".view").forEach(v => v.classList.toggle("on", v.id === "view-" + name));
+  if (name === "review") renderReview();
+  if (name === "sbom" || name === "cbom") renderBom(name);
+}
+$("tabs").addEventListener("click", e => { if (e.target.dataset.tab) showTab(e.target.dataset.tab); });
+$("saveBtn").addEventListener("click", save);
+$("reloadBtn").addEventListener("click", () => { if (!S.dirty || confirm("Discard your unsaved edits and re-read components.yaml?")) load(); });
+document.addEventListener("keydown", e => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s"){ e.preventDefault(); save(); } });
+window.addEventListener("beforeunload", e => { if (S.dirty){ e.preventDefault(); e.returnValue = ""; } });
+load();
+</script>
+</body>
+</html>

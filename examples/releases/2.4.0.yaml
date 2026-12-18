@@ -1,0 +1,21 @@
+# Release notes for firmware 2.4.0 of the example product (illustrative).
+# Picked up by generate_sbom when it is run with --release-notes, or
+# automatically from releases/<version>.yaml in the current directory.
+type: minor
+title: "Example Smart Sensor 2.4.0"
+description: >
+  Updates the RTOS to 1.2.0 and adds a low-battery reporting mode.
+tags: [rtos, power]
+resolves:
+  - type: security
+    id: "EXAMPLE-ADVISORY-0001"
+    name: "RTOS queue overflow"
+    description: "Fixed by updating ExampleRTOS to 1.2.0 (SENS-118)."
+  - type: enhancement
+    id: "SENS-131"
+    name: "Low-battery reporting"
+    description: "Reports battery state once a day below 20%."
+notes:
+  - locale: en-GB
+    text:
+      content: "Field units update over the air; no manual action needed."

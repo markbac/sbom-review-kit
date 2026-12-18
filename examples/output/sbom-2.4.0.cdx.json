@@ -1,0 +1,536 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.6",
+  "serialNumber": "urn:uuid:209039d3-dc27-47f8-bc83-ceec5d344abe",
+  "version": 1,
+  "metadata": {
+    "timestamp": "2026-12-18T22:05:19.696205+00:00",
+    "tools": [
+      {
+        "name": "sbom-review-kit",
+        "version": "1.0.0"
+      }
+    ],
+    "component": {
+      "type": "device",
+      "bom-ref": "product",
+      "name": "Example Smart Sensor",
+      "version": "2.4.0",
+      "supplier": {
+        "name": "Example Devices Ltd"
+      },
+      "description": "Battery-powered environmental sensor that reports over LTE-M. Comprises the application firmware, a bootloader and a cellular radio module.",
+      "copyright": "Copyright (c) Example Devices Ltd.",
+      "releaseNotes": {
+        "type": "minor",
+        "title": "Example Smart Sensor 2.4.0",
+        "description": "Updates the RTOS to 1.2.0 and adds a low-battery reporting mode.",
+        "timestamp": "2026-12-18T22:05:19.695735+00:00",
+        "tags": [
+          "rtos",
+          "power"
+        ],
+        "resolves": [
+          {
+            "type": "security",
+            "id": "EXAMPLE-ADVISORY-0001",
+            "name": "RTOS queue overflow",
+            "description": "Fixed by updating ExampleRTOS to 1.2.0 (SENS-118)."
+          },
+          {
+            "type": "enhancement",
+            "id": "SENS-131",
+            "name": "Low-battery reporting",
+            "description": "Reports battery state once a day below 20%."
+          }
+        ],
+        "notes": [
+          {
+            "locale": "en-GB",
+            "text": {
+              "content": "Field units update over the air; no manual action needed."
+            }
+          }
+        ]
+      }
+    }
+  },
+  "components": [
+    {
+      "type": "device",
+      "bom-ref": "assembly-main-mcu",
+      "name": "Main MCU",
+      "description": "Microcontroller running the bootloader and application."
+    },
+    {
+      "type": "firmware",
+      "bom-ref": "assembly-application",
+      "name": "Application Firmware"
+    },
+    {
+      "type": "firmware",
+      "bom-ref": "application-firmware-first-party-sensor-application",
+      "name": "Sensor Application",
+      "version": "2.4.0",
+      "supplier": {
+        "name": "Example Devices Ltd"
+      },
+      "description": "Application firmware: sensing, scheduling, power management and the cloud reporting client. Takes the product version.",
+      "licenses": [
+        {
+          "license": {
+            "name": "Proprietary"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "cdx:group",
+          "value": "Application Firmware (First-party)"
+        },
+        {
+          "name": "example:location",
+          "value": "src/"
+        }
+      ]
+    },
+    {
+      "type": "operating-system",
+      "bom-ref": "application-firmware-third-party-examplertos",
+      "name": "ExampleRTOS",
+      "version": "1.2.0",
+      "supplier": {
+        "name": "Example RTOS Project"
+      },
+      "purl": "pkg:generic/example-rtos@1.2.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://example.com/rtos"
+        },
+        {
+          "type": "release-notes",
+          "url": "https://example.com/rtos/releases/1.2.0"
+        }
+      ],
+      "properties": [
+        {
+          "name": "cdx:group",
+          "value": "Application Firmware (Third-party)"
+        },
+        {
+          "name": "example:location",
+          "value": "lib/rtos/"
+        },
+        {
+          "name": "example:review:lastReviewed",
+          "value": "2026-11-09"
+        },
+        {
+          "name": "example:review:nextReview",
+          "value": "2027-05-09"
+        },
+        {
+          "name": "example:review:reviewedBy",
+          "value": "B. Reviewer"
+        },
+        {
+          "name": "example:review:reviewsHeld",
+          "value": "2025-11-10, 2026-05-20, 2026-11-09"
+        },
+        {
+          "name": "example:review:latestAvailable",
+          "value": "1.2.0"
+        },
+        {
+          "name": "example:review:decision",
+          "value": "adopt"
+        },
+        {
+          "name": "example:review:rationale",
+          "value": "The queue fix affects the message queues our comms task uses."
+        },
+        {
+          "name": "example:review:ticket",
+          "value": "SENS-118"
+        },
+        {
+          "name": "example:review:assessedReleases",
+          "value": "1.1.1=adopt, 1.1.2=skip, 1.1.3=skip, 1.2.0=adopt"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "application-firmware-third-party-exampletls",
+      "name": "ExampleTLS",
+      "version": "3.6.0",
+      "supplier": {
+        "name": "Example TLS Project"
+      },
+      "purl": "pkg:generic/example-tls@3.6.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://example.com/tls"
+        }
+      ],
+      "properties": [
+        {
+          "name": "cdx:group",
+          "value": "Application Firmware (Third-party)"
+        },
+        {
+          "name": "example:location",
+          "value": "lib/tls/"
+        },
+        {
+          "name": "example:review:lastReviewed",
+          "value": "2026-11-12"
+        },
+        {
+          "name": "example:review:nextReview",
+          "value": "2027-05-12"
+        },
+        {
+          "name": "example:review:reviewedBy",
+          "value": "B. Reviewer"
+        },
+        {
+          "name": "example:review:reviewsHeld",
+          "value": "2026-11-12"
+        },
+        {
+          "name": "example:review:latestAvailable",
+          "value": "3.7.0"
+        },
+        {
+          "name": "example:review:decision",
+          "value": "adopt"
+        },
+        {
+          "name": "example:review:rationale",
+          "value": "Baseline at start of review tracking."
+        },
+        {
+          "name": "example:review:assessedReleases",
+          "value": "3.6.0=adopt, 3.6.1=adopt, 3.7.0=defer"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "application-firmware-third-party-examplenet-ip-stack",
+      "name": "ExampleNet IP Stack",
+      "version": "2.1.0",
+      "supplier": {
+        "name": "Example Networking Ltd"
+      },
+      "purl": "pkg:generic/example-net@2.1.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://example.com/net"
+        }
+      ],
+      "properties": [
+        {
+          "name": "cdx:group",
+          "value": "Application Firmware (Third-party)"
+        },
+        {
+          "name": "example:location",
+          "value": "lib/net/"
+        },
+        {
+          "name": "example:review:lastReviewed",
+          "value": "2026-03-02"
+        },
+        {
+          "name": "example:review:nextReview",
+          "value": "2026-09-02"
+        },
+        {
+          "name": "example:review:reviewedBy",
+          "value": "A. Engineer"
+        },
+        {
+          "name": "example:review:reviewsHeld",
+          "value": "2026-03-02"
+        },
+        {
+          "name": "example:review:latestAvailable",
+          "value": "2.2.0"
+        },
+        {
+          "name": "example:review:decision",
+          "value": "adopt"
+        },
+        {
+          "name": "example:review:rationale",
+          "value": "Baseline at start of review tracking."
+        },
+        {
+          "name": "example:review:assessedReleases",
+          "value": "2.1.0=adopt"
+        }
+      ]
+    },
+    {
+      "type": "framework",
+      "bom-ref": "application-firmware-third-party-example-mcu-hal-sdk",
+      "name": "Example MCU HAL SDK",
+      "version": "4.3.0",
+      "supplier": {
+        "name": "Example Semiconductor Inc."
+      },
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://example.com/sdk"
+        }
+      ],
+      "properties": [
+        {
+          "name": "cdx:group",
+          "value": "Application Firmware (Third-party)"
+        },
+        {
+          "name": "example:location",
+          "value": "sdk/"
+        }
+      ]
+    },
+    {
+      "type": "application",
+      "bom-ref": "application-firmware-third-party-example-c-compiler",
+      "name": "Example C Compiler",
+      "version": "12.2",
+      "supplier": {
+        "name": "Example Tools AB"
+      },
+      "licenses": [
+        {
+          "license": {
+            "name": "Proprietary"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "cdx:group",
+          "value": "Application Firmware (Third-party)"
+        },
+        {
+          "name": "example:role",
+          "value": "toolchain"
+        },
+        {
+          "name": "example:location",
+          "value": "Toolchain - not in the repository"
+        }
+      ]
+    },
+    {
+      "type": "firmware",
+      "bom-ref": "assembly-bootloader",
+      "name": "Bootloader"
+    },
+    {
+      "type": "firmware",
+      "bom-ref": "bootloader-first-party-bootloader-customisations",
+      "name": "Bootloader Customisations",
+      "version": "2.4.0",
+      "supplier": {
+        "name": "Example Devices Ltd"
+      },
+      "licenses": [
+        {
+          "license": {
+            "name": "Proprietary"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "cdx:group",
+          "value": "Bootloader (First-party)"
+        },
+        {
+          "name": "example:location",
+          "value": "boot/custom/"
+        }
+      ]
+    },
+    {
+      "type": "firmware",
+      "bom-ref": "bootloader-third-party-exampleboot",
+      "name": "ExampleBoot",
+      "version": "2.0.1",
+      "supplier": {
+        "name": "Example Boot Project"
+      },
+      "purl": "pkg:generic/example-boot@2.0.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://example.com/boot"
+        }
+      ],
+      "properties": [
+        {
+          "name": "cdx:group",
+          "value": "Bootloader (Third-party)"
+        },
+        {
+          "name": "example:location",
+          "value": "boot/"
+        },
+        {
+          "name": "example:review:lastReviewed",
+          "value": "2026-10-15"
+        },
+        {
+          "name": "example:review:nextReview",
+          "value": "2027-04-15"
+        },
+        {
+          "name": "example:review:reviewedBy",
+          "value": "A. Engineer"
+        },
+        {
+          "name": "example:review:reviewsHeld",
+          "value": "2026-10-15"
+        },
+        {
+          "name": "example:review:latestAvailable",
+          "value": "2.0.1"
+        },
+        {
+          "name": "example:review:decision",
+          "value": "adopt"
+        },
+        {
+          "name": "example:review:rationale",
+          "value": "Baseline at start of review tracking."
+        },
+        {
+          "name": "example:review:assessedReleases",
+          "value": "2.0.1=adopt"
+        }
+      ]
+    },
+    {
+      "type": "device",
+      "bom-ref": "assembly-radio",
+      "name": "LTE-M Radio Module"
+    },
+    {
+      "type": "firmware",
+      "bom-ref": "radio-firmware-example-lte-m-module-firmware",
+      "name": "Example LTE-M Module Firmware",
+      "version": "R1.4",
+      "supplier": {
+        "name": "Example Radio Co."
+      },
+      "licenses": [
+        {
+          "license": {
+            "name": "Proprietary"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://example.com/radio"
+        }
+      ],
+      "properties": [
+        {
+          "name": "cdx:group",
+          "value": "Radio Firmware"
+        },
+        {
+          "name": "example:location",
+          "value": "Radio module - separate processor"
+        }
+      ]
+    }
+  ],
+  "dependencies": [
+    {
+      "ref": "product",
+      "dependsOn": [
+        "assembly-main-mcu",
+        "assembly-radio"
+      ]
+    },
+    {
+      "ref": "assembly-application",
+      "dependsOn": [
+        "application-firmware-first-party-sensor-application",
+        "application-firmware-third-party-examplertos",
+        "application-firmware-third-party-exampletls",
+        "application-firmware-third-party-examplenet-ip-stack",
+        "application-firmware-third-party-example-mcu-hal-sdk",
+        "application-firmware-third-party-example-c-compiler"
+      ]
+    },
+    {
+      "ref": "assembly-bootloader",
+      "dependsOn": [
+        "bootloader-first-party-bootloader-customisations",
+        "bootloader-third-party-exampleboot"
+      ]
+    },
+    {
+      "ref": "assembly-main-mcu",
+      "dependsOn": [
+        "assembly-application",
+        "assembly-bootloader"
+      ]
+    },
+    {
+      "ref": "assembly-radio",
+      "dependsOn": [
+        "radio-firmware-example-lte-m-module-firmware"
+      ]
+    }
+  ]
+}

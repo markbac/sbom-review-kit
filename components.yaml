@@ -1,0 +1,187 @@
+# =============================================================================
+# components.yaml - the components of sbom-review-kit itself
+#
+# This is this repository's own component list, kept with its own tooling.
+# For a fuller illustration of every feature, see examples/components.yaml.
+#
+#   python -m sbom_tools.review_report            # review status of these
+#   python -m sbom_tools.generate_sbom --version 1.0.0
+#   python -m sbom_tools.ui                       # edit this file
+#
+# Versions are the ones the test suite was run against. requirements.txt
+# gives the minimum versions accepted. Transitive dependencies (pulled in by
+# cyclonedx-python-lib and jsonschema) are not listed.
+#
+# Review tracking started on 2026-12-18 with the tested versions as the
+# baseline. Newer upstream releases seen then are recorded in
+# latest_available and still need assessing - see docs/review-process.md.
+# =============================================================================
+
+metadata:
+  project: "sbom-review-kit"
+  supplier: "sbom-review-kit contributors"
+  property_namespace: "sbomkit"
+  review_interval_months: 6
+
+product:
+  name: "sbom-review-kit"
+  version: "1.0.0"
+  type: application
+  supplier: "sbom-review-kit contributors"
+  description: >
+    Component list in YAML, periodic third-party component reviews, and
+    CycloneDX 1.6 SBOM/CBOM generation, with a local web UI.
+
+
+# =============================================================================
+# THE TOOL ITSELF AND ITS RUNTIME DEPENDENCIES
+# =============================================================================
+
+package:
+
+  first_party:
+
+    - name: "sbom_tools"
+      type: library
+      supplier: "sbom-review-kit contributors"
+      location: "sbom_tools/"
+      description: >
+        Review checks and report, SBOM/CBOM generator, comment-preserving
+        YAML editing and the web UI (a single HTML page with no external
+        scripts). Takes the product version.
+
+  third_party:
+
+    - name: "PyYAML"
+      version: "6.0.3"
+      type: library
+      supplier: "The YAML Project"
+      supplier_url: "https://pyyaml.org/"
+      license: "MIT"
+      spdx_expression: "MIT"
+      purl: "pkg:pypi/pyyaml@6.0.3"
+      description: "Reads components.yaml for the report and the generator."
+      review:
+        latest_available: "6.0.5"
+        history:
+          - held: 2026-12-18
+            outcome: "Tracking started at 6.0.3; 6.0.5 is available and still to be assessed."
+        upstream_releases:
+          - version: "6.0.3"
+            assessed: 2026-12-18
+            decision: adopt
+            adopted_in: "1.0.0"
+            rationale: "Baseline at start of review tracking."
+
+    - name: "ruamel.yaml"
+      version: "0.19.1"
+      type: library
+      supplier: "ruamel.yaml maintainers"
+      supplier_url: "https://pypi.org/project/ruamel.yaml/"
+      license: "MIT"
+      spdx_expression: "MIT"
+      purl: "pkg:pypi/ruamel.yaml@0.19.1"
+      description: "Round-trip editing for the UI: keeps comments, key order and quoting."
+      review:
+        latest_available: "0.19.1"
+        history:
+          - held: 2026-12-18
+            outcome: "Tracking started at 0.19.1, the latest release."
+        upstream_releases:
+          - version: "0.19.1"
+            assessed: 2026-12-18
+            decision: adopt
+            adopted_in: "1.0.0"
+            rationale: "Baseline at start of review tracking."
+
+    - name: "cyclonedx-python-lib"
+      version: "11.13.0"
+      type: library
+      supplier: "OWASP CycloneDX"
+      supplier_url: "https://github.com/CycloneDX/cyclonedx-python-lib"
+      license: "Apache-2.0"
+      spdx_expression: "Apache-2.0"
+      purl: "pkg:pypi/cyclonedx-python-lib@11.13.0"
+      description: >
+        Validates every generated SBOM and CBOM against the CycloneDX 1.6
+        JSON schema (installed with the json-validation extra).
+      review:
+        latest_available: "11.14.0"
+        history:
+          - held: 2026-12-18
+            outcome: "Tracking started at 11.13.0; 11.14.0 is available and still to be assessed."
+        upstream_releases:
+          - version: "11.13.0"
+            assessed: 2026-12-18
+            decision: adopt
+            adopted_in: "1.0.0"
+            rationale: "Baseline at start of review tracking."
+
+    - name: "jsonschema"
+      version: "4.26.0"
+      type: library
+      supplier: "python-jsonschema"
+      supplier_url: "https://github.com/python-jsonschema/jsonschema"
+      license: "MIT"
+      spdx_expression: "MIT"
+      purl: "pkg:pypi/jsonschema@4.26.0"
+      description: "Schema validation engine used by cyclonedx-python-lib's json-validation extra."
+
+
+# =============================================================================
+# RUNTIME AND DEVELOPMENT TOOLS
+# =============================================================================
+
+runtime:
+
+  - name: "CPython"
+    version: "3.14.6"
+    type: platform
+    supplier: "Python Software Foundation"
+    supplier_url: "https://www.python.org/"
+    license: "Python Software Foundation License"
+    spdx_expression: "PSF-2.0"
+    description: "Interpreter the tests were run on; 3.10 or later is supported."
+
+development:
+
+  - name: "pytest"
+    version: "9.1.1"
+    type: application
+    supplier: "pytest-dev"
+    supplier_url: "https://docs.pytest.org/"
+    license: "MIT"
+    spdx_expression: "MIT"
+    purl: "pkg:pypi/pytest@9.1.1"
+    description: "Test runner (requirements-dev.txt). Not needed to use the tools."
+    review:
+      latest_available: "9.2.0"
+      history:
+        - held: 2026-12-18
+          outcome: "Tracking started at 9.1.1; 9.2.0 is available and still to be assessed."
+      upstream_releases:
+        - version: "9.1.1"
+          assessed: 2026-12-18
+          decision: adopt
+          adopted_in: "1.0.0"
+          rationale: "Baseline at start of review tracking."
+
+
+# =============================================================================
+# CRYPTOGRAPHIC ASSETS (feeds the CBOM)
+# The kit does no security-relevant cryptography; this records what it uses.
+# =============================================================================
+
+cryptographic_assets:
+
+  algorithms:
+
+    - name: "SHA-256"
+      asset_type: algorithm
+      primitive: hash
+      digest_size_bits: 256
+      provided_by: "CPython"
+      location: "sbom_tools/yaml_roundtrip.py (hashlib)"
+      usage: >
+        Hash of components.yaml, used by the UI only to notice that the
+        file changed on disk since it was loaded. Not a security control.

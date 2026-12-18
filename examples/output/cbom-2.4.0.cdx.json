@@ -1,0 +1,369 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.6",
+  "serialNumber": "urn:uuid:e447d12f-124d-4376-a296-31f8a7873548",
+  "version": 1,
+  "metadata": {
+    "timestamp": "2026-12-18T22:05:19.711513+00:00",
+    "tools": [
+      {
+        "name": "sbom-review-kit",
+        "version": "1.0.0"
+      }
+    ],
+    "component": {
+      "type": "device",
+      "bom-ref": "product",
+      "name": "Example Smart Sensor",
+      "version": "2.4.0",
+      "supplier": {
+        "name": "Example Devices Ltd"
+      }
+    }
+  },
+  "components": [
+    {
+      "type": "device",
+      "bom-ref": "assembly-main-mcu",
+      "name": "Main MCU",
+      "description": "Microcontroller running the bootloader and application."
+    },
+    {
+      "type": "firmware",
+      "bom-ref": "assembly-application",
+      "name": "Application Firmware"
+    },
+    {
+      "type": "library",
+      "bom-ref": "application-firmware-third-party-exampletls",
+      "name": "ExampleTLS",
+      "version": "3.6.0",
+      "supplier": {
+        "name": "Example TLS Project"
+      },
+      "purl": "pkg:generic/example-tls@3.6.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://example.com/tls"
+        }
+      ],
+      "properties": [
+        {
+          "name": "cdx:group",
+          "value": "Application Firmware (Third-party)"
+        },
+        {
+          "name": "example:location",
+          "value": "lib/tls/"
+        },
+        {
+          "name": "example:review:lastReviewed",
+          "value": "2026-11-12"
+        },
+        {
+          "name": "example:review:nextReview",
+          "value": "2027-05-12"
+        },
+        {
+          "name": "example:review:reviewedBy",
+          "value": "B. Reviewer"
+        },
+        {
+          "name": "example:review:reviewsHeld",
+          "value": "2026-11-12"
+        },
+        {
+          "name": "example:review:latestAvailable",
+          "value": "3.7.0"
+        },
+        {
+          "name": "example:review:decision",
+          "value": "adopt"
+        },
+        {
+          "name": "example:review:rationale",
+          "value": "Baseline at start of review tracking."
+        },
+        {
+          "name": "example:review:assessedReleases",
+          "value": "3.6.0=adopt, 3.6.1=adopt, 3.7.0=defer"
+        }
+      ]
+    },
+    {
+      "type": "firmware",
+      "bom-ref": "assembly-bootloader",
+      "name": "Bootloader"
+    },
+    {
+      "type": "firmware",
+      "bom-ref": "bootloader-third-party-exampleboot",
+      "name": "ExampleBoot",
+      "version": "2.0.1",
+      "supplier": {
+        "name": "Example Boot Project"
+      },
+      "purl": "pkg:generic/example-boot@2.0.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://example.com/boot"
+        }
+      ],
+      "properties": [
+        {
+          "name": "cdx:group",
+          "value": "Bootloader (Third-party)"
+        },
+        {
+          "name": "example:location",
+          "value": "boot/"
+        },
+        {
+          "name": "example:review:lastReviewed",
+          "value": "2026-10-15"
+        },
+        {
+          "name": "example:review:nextReview",
+          "value": "2027-04-15"
+        },
+        {
+          "name": "example:review:reviewedBy",
+          "value": "A. Engineer"
+        },
+        {
+          "name": "example:review:reviewsHeld",
+          "value": "2026-10-15"
+        },
+        {
+          "name": "example:review:latestAvailable",
+          "value": "2.0.1"
+        },
+        {
+          "name": "example:review:decision",
+          "value": "adopt"
+        },
+        {
+          "name": "example:review:rationale",
+          "value": "Baseline at start of review tracking."
+        },
+        {
+          "name": "example:review:assessedReleases",
+          "value": "2.0.1=adopt"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "crypto-ecdsa-p256-sha256",
+      "name": "ECDSA-P256-SHA256",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "signature",
+          "curve": "secp256r1"
+        }
+      },
+      "description": "Device identity: signs the TLS handshake and the device's CSR.",
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "lib/tls/"
+          }
+        ]
+      }
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "crypto-ecdh-p256",
+      "name": "ECDH-P256",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "key-agree",
+          "curve": "secp256r1"
+        }
+      },
+      "description": "TLS key exchange."
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "crypto-aes-128-gcm",
+      "name": "AES-128-GCM",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "ae",
+          "parameterSetIdentifier": "128",
+          "mode": "gcm"
+        }
+      },
+      "description": "TLS record encryption."
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "crypto-sha-256",
+      "name": "SHA-256",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "hash",
+          "parameterSetIdentifier": "256"
+        }
+      },
+      "description": "Certificate signatures, and the bootloader's image hash."
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "crypto-ecdsa-p256-image-verification",
+      "name": "ECDSA-P256 (image verification)",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "signature",
+          "curve": "secp256r1"
+        }
+      },
+      "description": "Verifies the firmware image signature before booting it."
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "crypto-tls-1-3",
+      "name": "TLS 1.3",
+      "cryptoProperties": {
+        "assetType": "protocol",
+        "protocolProperties": {
+          "type": "tls",
+          "version": "1.3"
+        }
+      },
+      "description": "Secures the connection to the cloud service."
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "crypto-device-certificate",
+      "name": "Device Certificate",
+      "cryptoProperties": {
+        "assetType": "certificate",
+        "certificateProperties": {
+          "certificateFormat": "X.509",
+          "subjectName": "CN=<device serial number>",
+          "signatureAlgorithmRef": "crypto-ecdsa-p256-sha256"
+        }
+      },
+      "description": "Identifies the device to the cloud service.",
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "Secure storage"
+          }
+        ]
+      }
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "crypto-device-private-key",
+      "name": "Device Private Key",
+      "cryptoProperties": {
+        "assetType": "related-crypto-material",
+        "relatedCryptoMaterialProperties": {
+          "type": "private-key",
+          "size": 256,
+          "algorithmRef": "crypto-ecdsa-p256-sha256"
+        }
+      },
+      "description": "Generated on the device at manufacture; never leaves it.",
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "Secure storage"
+          }
+        ]
+      }
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "crypto-firmware-signing-public-key",
+      "name": "Firmware Signing Public Key",
+      "cryptoProperties": {
+        "assetType": "related-crypto-material",
+        "relatedCryptoMaterialProperties": {
+          "type": "public-key",
+          "algorithmRef": "crypto-ecdsa-p256-image-verification"
+        }
+      },
+      "description": "Trust anchor for firmware image verification.",
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "Bootloader, read-only flash"
+          }
+        ]
+      }
+    }
+  ],
+  "dependencies": [
+    {
+      "ref": "product",
+      "dependsOn": [
+        "assembly-main-mcu"
+      ],
+      "provides": [
+        "crypto-device-certificate",
+        "crypto-device-private-key",
+        "crypto-firmware-signing-public-key"
+      ]
+    },
+    {
+      "ref": "assembly-application",
+      "dependsOn": [
+        "application-firmware-third-party-exampletls"
+      ]
+    },
+    {
+      "ref": "assembly-bootloader",
+      "dependsOn": [
+        "bootloader-third-party-exampleboot"
+      ]
+    },
+    {
+      "ref": "assembly-main-mcu",
+      "dependsOn": [
+        "assembly-application",
+        "assembly-bootloader"
+      ]
+    },
+    {
+      "ref": "application-firmware-third-party-exampletls",
+      "provides": [
+        "crypto-ecdsa-p256-sha256",
+        "crypto-ecdh-p256",
+        "crypto-aes-128-gcm",
+        "crypto-sha-256",
+        "crypto-tls-1-3"
+      ]
+    },
+    {
+      "ref": "bootloader-third-party-exampleboot",
+      "provides": [
+        "crypto-sha-256",
+        "crypto-ecdsa-p256-image-verification"
+      ]
+    }
+  ]
+}

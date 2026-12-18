@@ -1,0 +1,175 @@
+# UI guide
+
+The web UI edits `components.yaml`, runs the component review and shows
+the SBOM and CBOM. It runs on your own machine. Nothing is uploaded, and
+the page loads no external scripts.
+
+```bash
+python -m sbom_tools.ui --manifest examples/components.yaml
+```
+
+This opens `http://127.0.0.1:8765` in your browser. Options:
+`--port 8765`, `--no-browser`. Stop it with Ctrl+C. The screenshots
+below use the example product, as at 2026-12-18.
+
+The header shows the file being edited, with two buttons:
+
+- **Reload** throws away unsaved edits and re-reads the file.
+- **Save** (or **Ctrl+S**) writes your edits to the file.
+
+The UI saves nothing until you press Save. While there are unsaved
+edits the header shows *Unsaved changes*, and the browser warns before
+you close the tab. The Review, SBOM and CBOM tabs always use your
+current edits, saved or not.
+
+## Components tab
+
+![Components tab, editing ExampleRTOS](images/ui-components.jpg)
+
+**Left: the component tree.** Every section of `components.yaml` is
+listed: `metadata`, `product`, each component section, and the
+crypto inventory lists. The UI finds them in the file, so your own
+section names work without any setup. Type in the filter box to narrow
+the tree. **+ Add** adds an entry to a section. A new component starts
+from a template with the usual fields.
+
+The dot beside each third-party component shows its review status:
+
+| Dot | Status |
+|---|---|
+| green | Current |
+| amber | Due soon |
+| red | Overdue |
+| grey | Never reviewed |
+
+Hover over a dot to see the status and how many issues the component
+has.
+
+**Right: the editor.** It shows every field of the selected entry, as
+text boxes, lists or nested groups. You can add or remove fields. Use
+the ↑ ↓ buttons to move the entry within its section, and **Duplicate**
+or **Delete** to copy or remove it.
+
+**The review card** shows for third-party components. It contains:
+
+- the status badge, the last and next review dates, and any issues, as
+  you edit;
+- **Latest available upstream**, the **next review** date (leave it
+  blank to use last review + interval) and **notes**;
+- **Reviews held**: one row per review. **+ Record a review held
+  today** adds a row.
+- **Upstream release assessments**, oldest first. Each has a decision
+  (adopt / skip / defer), a rationale, ticket, *adopted in* release,
+  changes, security fixes and a release-notes link. A badge shows
+  whether it shipped (*adopted in firmware 2.0.0*) or is still
+  *planned*.
+
+A component that isn't tracked yet shows **Start review tracking**. This
+records the shipped version as the baseline (see
+[review-process.md](review-process.md#starting-to-track-a-component)).
+
+When you save, the UI changes only the values you edited. Comments,
+blank lines, key order and quoting stay as they were, so the git diff
+shows just your change. A copy of the previous file is kept as
+`components.yaml.bak`. If the file changed on disk since you loaded it
+(say, after a `git pull`), the save is refused rather than overwriting
+those changes. Reload and make your edits again.
+
+## Review tab
+
+![Review tab with ExampleTLS expanded](images/ui-review-status.jpg)
+
+The top of the tab starts a **guided review** (below). Under it:
+
+- **Totals**: how many components are current, due soon, overdue or
+  never reviewed, and the number of open issues.
+- **Status table**: one row per third-party component, with the version
+  shipped, the latest available, the last and next review, status and
+  issue count. Click a row to see its issues, the reviews held and the
+  release assessments, as for ExampleTLS above: the 3.6.1 upgrade is
+  planned (SENS-142) and 3.7.0 is deferred.
+- **Review** starts a guided review of that one component. **Edit**
+  opens it in the Components tab.
+
+The checks are the ones the review report makes
+(`python -m sbom_tools.review_report`).
+
+### Guided review: one component at a time
+
+Enter your name or initials, choose **Components due, overdue or never
+reviewed** (or all components) and press **Start review**. The UI then
+takes the components one at a time:
+
+![Guided review, steps 1 and 2](images/ui-guided-review-1.jpg)
+
+The header shows your progress (*Reviewing 1 of 4*). Each component in
+the review has a chip; click one to jump to it. **Previous** and
+**Skip** move between components. **Finish** ends the review.
+
+The component card shows what ships and its current status and issues.
+**Edit all fields** opens the full editor.
+
+1. **Check upstream.** Enter the newest release the supplier has
+   published. Previously assessed releases are listed underneath for
+   context. In the screenshot, entering 2.2.0 for ExampleNet IP Stack
+   and assessing it cleared the *2.2.0 has not been assessed* issue.
+2. **Assess new releases.** Press **+ Assess a release** for each new
+   release, then fill in the decision and rationale. The assessed date
+   and assessor are filled in for you.
+
+![Guided review, steps 2 and 3](images/ui-guided-review-2.jpg)
+
+3. **Complete the review.** This adds a *Reviews held* entry: held
+   today, the due date it was meant to meet, your name, and the outcome.
+   If you leave the outcome blank, a suggestion such as *Assessed 2.2.0
+   (skip)* is used. **Complete and go to next component** moves on. If
+   any release assessed today is missing a version, decision or
+   rationale, you're asked to confirm first.
+
+For a component that has never been reviewed, step 1 is **Start
+tracking** instead, which records the baseline.
+
+When you've been through the list, press **Save**. The whole review
+lands in `components.yaml` as one change you can commit.
+
+## SBOM tab
+
+![SBOM tab with ExampleRTOS selected](images/ui-sbom.jpg)
+
+- **Version** is the firmware version stamped on the document.
+  **Nested assemblies** uses nested components instead of a flat list
+  (see the [user guide](user-guide.md#assemblies-structure)).
+- **Generate from current edits** builds the SBOM from what is in the
+  editor, including unsaved edits, and validates it against CycloneDX
+  1.6. The banner shows whether it's valid. If it isn't, it shows the
+  schema error.
+- **Open a .cdx.json file…** views any CycloneDX file, e.g. one from
+  an earlier release or another tool. **Download JSON** saves the
+  document you're viewing.
+
+The summary shows the product, component count, spec version and how
+many components have no known version. Click a row for its details:
+identifiers, licence, links (website, and the shipped release's notes)
+and every property, including the `review:` summary. *Whole document as
+JSON* shows the raw document.
+
+## CBOM tab
+
+![CBOM tab with SHA-256 selected](images/ui-cbom.jpg)
+
+This tab works like the SBOM tab, for the cryptography bill of
+materials. The table lists the components that provide crypto, then
+each asset: its type (algorithm, protocol, certificate, related crypto
+material), primitive or material type, curve or parameters, mode,
+functions, and **Provided by**: the component or components that
+implement it, or *product* when nothing is named. SHA-256 above is
+provided by both the TLS library and the bootloader. Click a row for its
+crypto properties and the raw JSON.
+
+## Security
+
+The server listens on 127.0.0.1 only. It reads and writes the one file
+it was started with, and accepts edits only as JSON requests, so another
+web page in your browser can't post changes to it. It has no login, so
+don't expose it on a network. See
+[design.md](design.md#local-web-ui-security).

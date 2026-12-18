@@ -1,0 +1,32 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "sbom-review-kit"
+version = "1.0.0"
+description = "Component list in YAML, periodic third-party component reviews, CycloneDX SBOM and CBOM"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "PyYAML>=6.0",
+    "ruamel.yaml>=0.18",
+    "cyclonedx-python-lib[json-validation]>=8.0",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0"]
+
+[project.scripts]
+sbom-generate = "sbom_tools.generate_sbom:main"
+sbom-review-report = "sbom_tools.review_report:main"
+sbom-ui = "sbom_tools.ui:main"
+
+[tool.setuptools]
+packages = ["sbom_tools"]
+
+[tool.setuptools.package-data]
+sbom_tools = ["ui.html"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
