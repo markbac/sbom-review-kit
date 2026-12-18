@@ -209,6 +209,30 @@ async function api(method, url, body){
   if (!r.ok) throw Object.assign(new Error(data.error || `HTTP ${r.status}`), {status: r.status});
   return data;
 }
+// Review report: PDF download, or HTML preview in a new tab. Uses the
+// current edits; components limits it to those names (a guided review).
+async function reviewReport(format, components, reviewer){
+  try {
+    const r = await fetch("/api/report", {method: "POST", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({doc: S.doc, format, components: components || null,
+                            reviewer: reviewer || localStorage.getItem("reviewer") || ""})});
+    if (!r.ok){ const e = await r.json().catch(() => ({})); throw new Error(e.error || `HTTP ${r.status}`); }
+    const url = URL.createObjectURL(await r.blob());
+    if (format === "html") window.open(url, "_blank", "noopener");
+    else {
+      const product = (S.doc.product && S.doc.product.name || "product").replace(/[^A-Za-z0-9.-]+/g, "-");
+      const a = h("a", {href: url, download: `component-review-${product}-${today()}.pdf`});
+      document.body.append(a); a.click(); a.remove();
+    }
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+  } catch (e){ toast("Report failed: " + e.message, true); }
+}
+function reportButtons(components, reviewer, label){
+  return [h("button", {onclick: () => reviewReport("pdf", components, reviewer),
+                       title: "Branded PDF: logo, template and colours from metadata.report in components.yaml"}, label || "PDF report"),
+          h("button", {class: "link small", onclick: () => reviewReport("html", components, reviewer),
+                       title: "Open the report as HTML in a new tab - handy when editing a template"}, "Preview")];
+}
 function autosize(ta){ ta.style.height = "auto"; ta.style.height = Math.min(ta.scrollHeight + 2, 420) + "px"; }
 
 // ---------------------------------------------------------------------------
@@ -587,7 +611,8 @@ function renderReview(){
     h("p", {class: "muted small", style: "margin:0 0 8px"},
       "Steps through one component at a time: check what upstream has released, assess each new release (adopt, skip or defer, and why), then record the review as held today."),
     h("div", {class: "toolbar", style: "margin:0"}, h("label", {}, "Reviewer"), reviewer, scope,
-      h("button", {class: "primary", onclick: () => startSession(rows.map(r => r.name), reviewer.value, scope.value)}, "Start review"))));
+      h("button", {class: "primary", onclick: () => startSession(rows.map(r => r.name), reviewer.value, scope.value)}, "Start review"),
+      h("span", {style: "flex:1"}), ...reportButtons(null, null, "PDF report (all components)"))));
   const count = st => rows.filter(r => r.status === st).length;
   const issues = rows.reduce((n, r) => n + r.issues.length, 0);
   page.append(h("p", {class: "muted small", style: "margin-top:0"},
@@ -673,6 +698,7 @@ function renderSession(){
     h("b", {}, `Reviewing ${ss.i + 1} of ${ss.queue.length}`),
     h("span", {class: "muted small"}, `${Object.keys(ss.done).length} completed`),
     h("span", {style: "flex:1"}),
+    ...reportButtons(Object.keys(ss.done).length ? Object.keys(ss.done) : ss.queue, ss.reviewer, "PDF of this review"),
     h("button", {disabled: ss.i === 0, onclick: () => go(ss.i - 1)}, "← Previous"),
     h("button", {disabled: ss.i === ss.queue.length - 1, onclick: () => go(ss.i + 1)}, "Skip →"),
     h("button", {onclick: () => { S.session = null; renderReview();
@@ -754,7 +780,7 @@ function completeComponent(comp){
   if (existing >= 0) rv.history[existing] = entry; else rv.history.push(entry);
   ss.done[name] = true;
   if (ss.i < ss.queue.length - 1) ss.i++;
-  else toast("All components in this review are done - Save to write it to components.yaml");
+  else toast("All components in this review are done - Save to write it to components.yaml, then download the PDF of this review");
   structureChanged();
   $("review").scrollTop = 0;
 }

@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+{#
+  Default component review report template.
+
+  Copy this file, change it, and point metadata.report.template at the copy.
+  The variables available are listed in docs/report-templates.md.
+
+  It is rendered by Jinja2 and converted to PDF by xhtml2pdf, which supports
+  a subset of CSS: use tables for layout (no flexbox or grid), and the
+  @page / @frame rules below for the running header and footer.
+#}
+<html>
+<head>
+<meta charset="utf-8">
+<title>{{ report.title }} - {{ product.name }}</title>
+<style>
+  @page {
+    size: a4 portrait;
+    margin: 72pt 42pt 54pt 42pt;
+    @frame header_frame { -pdf-frame-content: page_header; top: 24pt; left: 42pt; width: 511pt; height: 36pt; }
+    @frame footer_frame { -pdf-frame-content: page_footer; top: 800pt; left: 42pt; width: 511pt; height: 24pt; }
+  }
+  body { font-family: Helvetica, Arial, sans-serif; font-size: 9pt; color: #222; line-height: 1.35; }
+  h1 { font-size: 20pt; color: {{ report.accent_colour }}; margin: 0 0 4pt 0; }
+  h2 { font-size: 13pt; color: {{ report.accent_colour }}; margin: 16pt 0 6pt 0; padding-bottom: 2pt;
+       border-bottom: 1pt solid {{ report.accent_colour }}; -pdf-keep-with-next: true; }
+  h3 { font-size: 10.5pt; margin: 12pt 0 4pt 0; -pdf-keep-with-next: true; }
+  p.lead { -pdf-keep-with-next: true; }
+  p { margin: 0 0 6pt 0; }
+  .muted { color: #666; }
+  .small { font-size: 8pt; }
+  table.data { width: 100%; margin: 0 0 8pt 0; }
+  table.data th { background-color: {{ report.accent_colour }}; color: #fff; text-align: left;
+                  font-size: 8pt; padding: 3pt 4pt; }
+  table.data td { border-bottom: 0.5pt solid #ccc; padding: 3pt 4pt; vertical-align: top; font-size: 8.5pt; }
+  table.layout td { vertical-align: top; }
+  .status-Current { color: #1e7b34; font-weight: bold; }
+  .status-Due-soon { color: #a86b00; font-weight: bold; }
+  .status-Overdue { color: #b3261e; font-weight: bold; }
+  .status-Never-reviewed, .status-Not-scheduled { color: #666; font-weight: bold; }
+  .issues { background-color: #fdf1f0; border: 0.5pt solid #e5b4b0; padding: 6pt 8pt; margin: 4pt 0 8pt 0; }
+  .ok { background-color: #eef7f0; border: 0.5pt solid #b5d8be; padding: 6pt 8pt; margin: 4pt 0 8pt 0; }
+  .decision-adopt { color: #1e7b34; font-weight: bold; }
+  .decision-skip { color: #555; font-weight: bold; }
+  .decision-defer { color: #a86b00; font-weight: bold; }
+  .kpi td { text-align: center; border: 0.5pt solid #ccc; padding: 6pt 2pt; }
+  .kpi .n { font-size: 16pt; font-weight: bold; }
+</style>
+</head>
+<body>
+
+{# ---- running header and footer (every page) ---- #}
+<div id="page_header">
+  <table class="layout"><tr>
+    <td style="width: 70%;" class="muted small">{{ report.organisation }} &middot; {{ product.name }} &middot; {{ report.title }}</td>
+    <td style="width: 30%; text-align: right;" class="muted small">As at {{ today }}</td>
+  </tr></table>
+</div>
+<div id="page_footer">
+  <table class="layout"><tr>
+    <td style="width: 70%;" class="muted small">
+      {% if report.classification %}<b>{{ report.classification }}</b> &middot; {% endif %}{{ report.footer }}
+    </td>
+    <td style="width: 30%; text-align: right;" class="muted small">Page <pdf:pagenumber> of <pdf:pagecount></td>
+  </tr></table>
+</div>
+
+{# ---- title block ---- #}
+<table class="layout"><tr>
+  <td style="width: 68%;">
+    <h1>{{ report.title }}</h1>
+    <p style="font-size: 12pt;">{{ product.name }}{% if product.version %} &middot; version {{ product.version }}{% endif %}</p>
+    <p class="muted">
+      {{ report.organisation }}<br>
+      Status as at {{ today }}{% if reviewer %} &middot; prepared by {{ reviewer }}{% endif %}<br>
+      {% if scope == "selected" %}{{ components|length }} component(s) covered by this review
+      {% else %}All {{ components|length }} third-party component(s){% endif %}
+      &middot; reviewed every {{ interval_months }} months
+    </p>
+  </td>
+  <td style="width: 32%; text-align: right;">
+    {% if logo %}<img src="{{ logo }}" style="width: 150pt;">{% endif %}
+  </td>
+</tr></table>
+
+{# ---- summary ---- #}
+<h2>Summary</h2>
+<table class="kpi" style="width: 100%;"><tr>
+  {% for status in ["Current", "Due soon", "Overdue", "Never reviewed"] %}
+  <td><div class="n status-{{ status|replace(' ', '-') }}">{{ counts[status] or 0 }}</div><div class="small">{{ status }}</div></td>
+  {% endfor %}
+  <td><div class="n">{{ issue_count }}</div><div class="small">Issues</div></td>
+</tr></table>
+
+{% if reviewed_today %}
+<p>Reviewed on {{ today }}: {{ reviewed_today|join(", ") }}.</p>
+{% endif %}
+
+{% if issues %}
+<div class="issues">
+  <b>{{ issues|length }} issue(s) need attention</b>
+  <ul>{% for issue in issues %}<li>{{ issue }}</li>{% endfor %}</ul>
+</div>
+{% else %}
+<div class="ok"><b>No review issues.</b></div>
+{% endif %}
+
+<h2>Review status</h2>
+<table class="data" repeat="1">
+  <tr><th style="width: 32%;">Component</th><th style="width: 10%;">Ships</th><th style="width: 10%;">Latest</th><th style="width: 17%;">Last reviewed</th><th style="width: 14%;">Next review</th><th>Status</th></tr>
+  {% for c in components %}
+  <tr>
+    <td><b>{{ c.name }}</b><br><span class="muted small">{{ c.group }}</span></td>
+    <td>{{ c.ships }}</td>
+    <td>{{ c.latest_available or "-" }}</td>
+    <td>{{ c.last_reviewed or "-" }}{% if c.reviewed_by %}<br><span class="muted small">{{ c.reviewed_by }}</span>{% endif %}</td>
+    <td>{{ c.next_review or "-" }}</td>
+    <td class="status-{{ c.status|replace(' ', '-') }}">{{ c.status }}</td>
+  </tr>
+  {% endfor %}
+</table>
+
+{% if planned %}
+<h2>Planned upgrades</h2>
+<p class="muted lead">Releases assessed and accepted for adoption that are not in the product yet.</p>
+<table class="data" repeat="1">
+  <tr><th>Component</th><th>Ships</th><th>Upgrade to</th><th>Ticket</th><th>Reason</th></tr>
+  {% for p in planned %}
+  <tr><td>{{ p.component }}</td><td>{{ p.ships }}</td><td><b>{{ p.version }}</b></td><td>{{ p.ticket or "-" }}</td><td>{{ p.rationale }}</td></tr>
+  {% endfor %}
+</table>
+{% endif %}
+
+{# ---- one section per component ---- #}
+<h2>Components</h2>
+{% for c in components %}
+<h3>{{ c.name }} <span class="status-{{ c.status|replace(' ', '-') }} small">&nbsp;{{ c.status }}</span></h3>
+<p class="muted small lead">{{ c.group }} &middot; ships {{ c.ships }}{% if c.latest_available %} &middot; latest available {{ c.latest_available }}{% endif %}{% if c.notes %} &middot; {{ c.notes }}{% endif %}</p>
+{% if c.issues %}<div class="issues small">{% for i in c.issues %}{{ i }}{% if not loop.last %}<br>{% endif %}{% endfor %}</div>{% endif %}
+
+{% if c.history %}
+<table class="data" repeat="1">
+  <tr><th style="width: 15%;">Held</th><th style="width: 15%;">Due</th><th style="width: 14%;">Timing</th><th style="width: 16%;">Reviewed by</th><th>Outcome</th></tr>
+  {% for e in c.history %}
+  <tr>
+    <td>{{ e.held }}</td><td>{{ e.due or "-" }}</td>
+    <td>{% if not e.due %}-{% elif e.days_late > 0 %}{{ e.days_late }} day(s) late{% else %}On time{% endif %}</td>
+    <td>{{ e.reviewed_by or "-" }}</td><td>{{ e.outcome }}</td>
+  </tr>
+  {% endfor %}
+</table>
+{% endif %}
+
+{% if c.releases %}
+<table class="data" repeat="1">
+  <tr><th style="width: 11%;">Release</th><th style="width: 13%;">Assessed</th><th style="width: 17%;">Decision</th><th>Why, and what changed</th></tr>
+  {% for x in c.releases %}
+  <tr>
+    <td><b>{{ x.version }}</b>{% if x.released %}<br><span class="muted small">{{ x.released }}</span>{% endif %}</td>
+    <td>{{ x.assessed or "-" }}{% if x.assessed_by %}<br><span class="muted small">{{ x.assessed_by }}</span>{% endif %}</td>
+    <td class="decision-{{ x.decision }}">
+      {{ x.decision|capitalize or "-" }}
+      {% if x.decision == "adopt" %}<br><span class="small">{% if x.planned %}planned{% else %}in {{ x.adopted_in }}{% endif %}</span>{% endif %}
+      {% if x.ticket %}<br><span class="small muted">{{ x.ticket }}</span>{% endif %}
+    </td>
+    <td>
+      {{ x.rationale }}
+      {% if x.changes %}<br><span class="muted small">Changes: {{ x.changes }}</span>{% endif %}
+      {% if x.security %}<br><span class="small">Security: {{ x.security|join(", ") }}</span>{% endif %}
+      {% if x.release_notes %}<br><span class="muted small">{{ x.release_notes }}</span>{% endif %}
+    </td>
+  </tr>
+  {% endfor %}
+</table>
+{% endif %}
+{% if not c.history and not c.releases %}<p class="muted">Not reviewed yet.</p>{% endif %}
+{% endfor %}
+
+<p class="muted small" style="margin-top: 16pt;">Generated {{ generated }} by sbom-review-kit from components.yaml.</p>
+</body>
+</html>

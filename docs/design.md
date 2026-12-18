@@ -198,6 +198,33 @@ though it is local:
 There is no login. It is a single-user local tool and must not be
 exposed on a network.
 
+### Report: an HTML template converted to PDF in Python
+
+*Alternatives considered:* drawing the PDF in code (ReportLab), printing
+from a headless browser, or WeasyPrint.
+
+People who want their own branding know HTML and CSS far better than a
+PDF drawing API. So the layout is a Jinja2 HTML template, and anyone can
+copy and change it without touching Python. xhtml2pdf converts it in
+pure Python. That works the same on Windows, Linux and CI, with no
+browser and no GTK or Cairo libraries to install. The cost is a limited
+CSS subset (tables for layout, no flexbox), which a report doesn't
+really need.
+
+The PDF library is optional (`requirements-pdf.txt`), because it pulls
+in several packages that someone who only wants SBOMs doesn't need.
+HTML output needs only Jinja2.
+
+The logo is embedded as a `data:` URI, so one rendered HTML document
+works both as the browser preview and as the PDF input, and paths from
+the template can't reach files outside `components.yaml`'s folder.
+Template output is HTML-escaped, so text in the component file can't
+inject markup into the report.
+
+A *PDF of this review* is the same template restricted to the
+components completed in a guided review. That gives a per-meeting
+record without a second template.
+
 ### No build step and no framework in the UI
 
 One HTML file with vanilla JavaScript means nothing to install, nothing

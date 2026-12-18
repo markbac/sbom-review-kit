@@ -1,10 +1,10 @@
 {
   "bomFormat": "CycloneDX",
   "specVersion": "1.6",
-  "serialNumber": "urn:uuid:209039d3-dc27-47f8-bc83-ceec5d344abe",
+  "serialNumber": "urn:uuid:56028b86-0817-4178-b599-be462cebcb01",
   "version": 1,
   "metadata": {
-    "timestamp": "2026-12-18T22:05:19.696205+00:00",
+    "timestamp": "2026-12-18T22:12:50.172041+00:00",
     "tools": [
       {
         "name": "sbom-review-kit",
@@ -25,7 +25,7 @@
         "type": "minor",
         "title": "Example Smart Sensor 2.4.0",
         "description": "Updates the RTOS to 1.2.0 and adds a low-battery reporting mode.",
-        "timestamp": "2026-12-18T22:05:19.695735+00:00",
+        "timestamp": "2026-12-18T22:12:50.171721+00:00",
         "tags": [
           "rtos",
           "power"

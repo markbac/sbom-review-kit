@@ -78,3 +78,37 @@ def test_ui_rejects_other_host_names(server):
     with pytest.raises(urllib.error.HTTPError) as err:
         urllib.request.urlopen(req)
     assert err.value.code == 403
+
+
+def test_ui_report_pdf_and_html(server, example_copy):
+    import shutil
+    from conftest import EXAMPLE
+    shutil.copyfile(EXAMPLE.parent / "logo.png", example_copy.parent / "logo.png")
+    _, d = call(server + "/api/manifest")
+    body = json.dumps({"doc": d["doc"], "format": "pdf", "components": ["ExampleRTOS"]}).encode()
+    req = urllib.request.Request(server + "/api/report", data=body, headers={"Content-Type": "application/json"})
+    with urllib.request.urlopen(req) as r:
+        assert r.headers["Content-Type"] == "application/pdf"
+        assert r.read().startswith(b"%PDF")
+    body = json.dumps({"doc": d["doc"], "format": "html"}).encode()
+    req = urllib.request.Request(server + "/api/report", data=body, headers={"Content-Type": "application/json"})
+    with urllib.request.urlopen(req) as r:
+        assert "text/html" in r.headers["Content-Type"]
+        assert b"ExampleNet IP Stack" in r.read()
+
+
+def test_ui_report_bad_setting_is_400(server):
+    _, d = call(server + "/api/manifest")
+    d["doc"]["metadata"]["report"]["logo"] = "missing.png"
+    status, err = call(server + "/api/report", {"doc": d["doc"], "format": "html"})
+    assert status == 400 and "logo not found" in err["error"]
+
+
+def test_review_report_cli_pdf(example_copy, tmp_path):
+    import shutil
+    from conftest import EXAMPLE
+    shutil.copyfile(EXAMPLE.parent / "logo.png", example_copy.parent / "logo.png")
+    out = tmp_path / "r.pdf"
+    assert review_report.main(["--manifest", str(example_copy), "--today", "2026-12-18",
+                               "-o", str(tmp_path / "r.md"), "--pdf", str(out)]) == 0
+    assert out.read_bytes().startswith(b"%PDF")

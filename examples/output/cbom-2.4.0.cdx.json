@@ -1,10 +1,10 @@
 {
   "bomFormat": "CycloneDX",
   "specVersion": "1.6",
-  "serialNumber": "urn:uuid:e447d12f-124d-4376-a296-31f8a7873548",
+  "serialNumber": "urn:uuid:62da853d-44b3-4226-9403-65ac90ee8aac",
   "version": 1,
   "metadata": {
-    "timestamp": "2026-12-18T22:05:19.711513+00:00",
+    "timestamp": "2026-12-18T22:12:50.185657+00:00",
     "tools": [
       {
         "name": "sbom-review-kit",

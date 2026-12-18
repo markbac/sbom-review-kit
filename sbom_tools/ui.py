@@ -15,6 +15,8 @@ Opens http://127.0.0.1:8765 in the browser. Only listens on this machine.
   next to it.
 * Review - review status of every third-party component, and a guided
   review that takes one component at a time.
+* Review report - download the review as a branded PDF (or preview it
+  as HTML), for every component or just the ones in a guided review.
 * SBOM / CBOM - generate from the current edits (saved or not) and browse
   the result, or open any .cdx.json file.
 """
@@ -34,6 +36,7 @@ from cyclonedx.validation.json import JsonStrictValidator
 
 from sbom_tools import component_review as cr
 from sbom_tools import generate_sbom as gs
+from sbom_tools import review_pdf
 from sbom_tools import yaml_roundtrip as rt
 from sbom_tools.sections import iter_sections
 
@@ -151,6 +154,19 @@ def generate(doc: dict, version: str, nested: bool) -> dict:
     }
 
 
+def report(body: dict) -> tuple[bytes, str]:
+    """The review report for the document in the request, as PDF or HTML."""
+    fmt = "html" if body.get("format") == "html" else "pdf"
+    out = review_pdf.build_report(
+        body["doc"], MANIFEST, fmt,
+        components=body.get("components") or None,
+        reviewer=str(body.get("reviewer") or ""),
+    )
+    if fmt == "html":
+        return out.encode("utf-8"), "text/html"
+    return out, "application/pdf"
+
+
 class Conflict(Exception):
     pass
 
@@ -163,7 +179,8 @@ class Handler(BaseHTTPRequestHandler):
     def _send(self, status: int, body, content_type="application/json"):
         data = body if isinstance(body, bytes) else json.dumps(body).encode("utf-8")
         self.send_response(status)
-        self.send_header("Content-Type", content_type + "; charset=utf-8")
+        text = content_type.startswith("text/") or content_type == "application/json"
+        self.send_header("Content-Type", content_type + ("; charset=utf-8" if text else ""))
         self.send_header("Content-Length", str(len(data)))
         self.send_header("Cache-Control", "no-store")
         self.end_headers()
@@ -215,6 +232,17 @@ class Handler(BaseHTTPRequestHandler):
             self._guard(lambda: save_manifest(body["doc"], body["hash"]))
         elif self.path == "/api/review":
             self._guard(lambda: review_state(body["doc"]))
+        elif self.path == "/api/report":
+            try:
+                data, ctype = report(body)
+            except review_pdf.ReportError as exc:
+                self._send(400, {"error": str(exc)})
+                return
+            except Exception as exc:
+                traceback.print_exc()
+                self._send(500, {"error": f"{type(exc).__name__}: {exc}"})
+                return
+            self._send(200, data, ctype)
         elif self.path == "/api/generate":
             self._guard(lambda: generate(
                 body["doc"], body.get("version") or "preview", body.get("nested")))

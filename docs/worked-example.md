@@ -11,7 +11,8 @@ generated with:
 
 ```bash
 python -m sbom_tools.review_report --manifest examples/components.yaml \
-    --today 2026-12-18 -o examples/output/review-2026-12-18.md
+    --today 2026-12-18 -o examples/output/review-2026-12-18.md \
+    --pdf examples/output/review-2026-12-18.pdf --reviewer "B. Reviewer"
 python -m sbom_tools.generate_sbom --version 2.4.0 --manifest examples/components.yaml \
     --release-notes examples/releases/2.4.0.yaml --output examples/output
 ```
@@ -189,6 +190,11 @@ reason:
 > - Changes: Timer drift fix for Cortex-M33 ports; new SPI DMA driver.
 > - Assessed by: A. Engineer
 > - Release notes: <https://example.com/rtos/releases/1.1.2>
+
+The same content as a branded PDF, with the example's logo,
+classification and footer from `metadata.report`, is
+[`review-2026-12-18.pdf`](../examples/output/review-2026-12-18.pdf). See
+[report-templates.md](report-templates.md).
 
 ## The SBOM
 

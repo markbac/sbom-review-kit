@@ -145,6 +145,9 @@ release while any of these are open.
   record: status, planned upgrades, every review held, and every release
   decision with its reason. See
   [`examples/output/review-2026-12-18.md`](../examples/output/review-2026-12-18.md).
+- **The PDF report** has the same content with your logo and template,
+  for filing or sending. It can also cover a single review: the UI's
+  *PDF of this review*. See [report-templates.md](report-templates.md).
 - **The SBOM** has a summary per component as `<ns>:review:*`
   properties: last reviewed, next review, reviewer, the dates of all
   reviews held, the latest available release, the shipped release's

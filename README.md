@@ -18,9 +18,13 @@ third-party ones on a regular schedule, and generate a CycloneDX 1.6
   schema. Review status goes into the SBOM as properties; the crypto
   inventory becomes the CBOM, linked to the components that provide each
   asset.
+- **PDF review report**: the review as a branded document with your
+  logo, colours and classification, from an HTML template you can
+  replace. Available from the UI after a review, or from the command
+  line.
 - **Local web UI**: edit `components.yaml` without hand-editing YAML
   (comments and layout are kept), run a guided review one component at a
-  time, and browse the SBOM and CBOM.
+  time, download its PDF, and browse the SBOM and CBOM.
 
 ![Review tab of the UI](docs/images/ui-review-status.jpg)
 
@@ -30,9 +34,13 @@ Needs Python 3.10 or later.
 
 ```bash
 pip install -r requirements.txt
+pip install -r requirements-pdf.txt     # optional: PDF reports
 
 # Review report for the example product (dates judged as at 2026-12-18)
 python -m sbom_tools.review_report --manifest examples/components.yaml --today 2026-12-18
+
+# ... and as a branded PDF, with the example's logo
+python -m sbom_tools.review_report --manifest examples/components.yaml --pdf review.pdf
 
 # SBOM and CBOM for firmware 2.4.0, with that release's notes
 python -m sbom_tools.generate_sbom --version 2.4.0 \
@@ -61,6 +69,7 @@ generated outputs are in [`examples/output/`](examples/output/).
 | [User guide](docs/user-guide.md) | Installing, the `components.yaml` format, the three commands, using it in CI |
 | [Review process](docs/review-process.md) | How the periodic component review works, what is recorded, statuses and checks |
 | [UI guide](docs/ui-guide.md) | The web UI, tab by tab, with screenshots |
+| [Report templates](docs/report-templates.md) | The PDF review report: logo, branding, writing your own template |
 | [Worked example](docs/worked-example.md) | The example product's components, followed through to the review report, SBOM and CBOM |
 | [Architecture](docs/architecture.md) | Modules, data flow, the UI server and its API |
 | [Design](docs/design.md) | Design decisions and their reasons, limitations |
@@ -71,14 +80,17 @@ generated outputs are in [`examples/output/`](examples/output/).
 sbom_tools/
   sections.py          finds the component sections in components.yaml
   component_review.py  review model, checks and Markdown report
-  review_report.py     command line for the review report
+  review_report.py     command line for the review report (Markdown, PDF, HTML)
+  review_pdf.py        branded report: template rendering and PDF conversion
+  templates/           default report template
   generate_sbom.py     SBOM + CBOM generator (command line too)
   yaml_roundtrip.py    comment-preserving YAML editing for the UI
   ui.py, ui.html       local web UI (stdlib HTTP server, no-build page)
 examples/
   components.yaml      fictional product used throughout the docs
   releases/2.4.0.yaml  release notes for one firmware version
-  output/              SBOM, CBOM and review report generated from it
+  logo.png             fictional logo used by the example report
+  output/              SBOM, CBOM and review report (Markdown and PDF) generated from it
 components.yaml        this kit's own components, kept with its own tools
 docs/                  user guide, review process, UI guide, worked
                        example, architecture, design

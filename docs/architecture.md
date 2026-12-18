@@ -19,6 +19,7 @@ flowchart TB
         G[generate_sbom.py<br/>SBOM + CBOM builder]
         RT[yaml_roundtrip.py<br/>comment-preserving merge]
         RR[review_report.py<br/>CLI]
+        RP[review_pdf.py<br/>template + PDF]
         UI[ui.py<br/>local HTTP server]
         H[ui.html<br/>single-page UI]
     end
@@ -28,6 +29,9 @@ flowchart TB
     S --> G
     RN --> G
     CR --> RR --> MD[review.md]
+    CR --> RP
+    RR --> RP --> PDF[review.pdf / .html]
+    UI --> RP
     G --> SB[sbom-VERSION.cdx.json]
     G --> CB[cbom-VERSION.cdx.json]
     UI --> CR
@@ -42,7 +46,9 @@ flowchart TB
 |---|---|---|
 | `sections.py` | Which top-level keys are component sections, their labels, which are first party; `metadata` settings (`review_interval_months`, `property_namespace`) | – |
 | `component_review.py` | Parse each component's `review:` block into dataclasses, work out status and issues, render the Markdown report | `sections` |
-| `review_report.py` | Command line for the report; `--strict` exit status | `component_review` |
+| `review_report.py` | Command line for the report; `--strict` exit status; `--pdf` / `--html` | `component_review`, `review_pdf` |
+| `review_pdf.py` | Branded report: build the template context, render the Jinja2 template (built in or yours), convert to PDF | `component_review`, Jinja2, xhtml2pdf (optional) |
+| `templates/review_report.html` | Default report template | – |
 | `generate_sbom.py` | Build the CycloneDX SBOM (components, assemblies, review properties, release notes) and CBOM (crypto assets, `provides` links); validate; command line | `sections`, PyYAML, cyclonedx-python-lib |
 | `yaml_roundtrip.py` | Load YAML keeping comments, merge an edited plain document into it, dump; file hash | ruamel.yaml |
 | `ui.py` | HTTP server: serves `ui.html` and a JSON API; calls the other modules | all of the above |
@@ -143,6 +149,7 @@ until they are saved.
 | `GET /api/manifest` | – | `{path, hash, doc, review_sections}` |
 | `POST /api/review` | `{doc}` | `{components: [status, issues, history, releases …]}` |
 | `POST /api/generate` | `{doc, version, nested}` | `{sbom, sbom_errors, cbom, cbom_errors, warnings}` |
+| `POST /api/report` | `{doc, format: pdf\|html, components?, reviewer?}` | the report as `application/pdf` or `text/html`; **400** for a bad report setting |
 | `POST /api/save` | `{doc, hash}` | `{hash, doc, review_sections}`, or **409** if the file changed on disk |
 
 Every request is checked first:
@@ -191,6 +198,9 @@ helper builds the DOM. The four tabs render from that state:
 - **Guided review**: a queue of component names held in browser
   memory. Completing a component appends a history entry to the
   document.
+- **Report buttons**: `POST /api/report` with the current document. The
+  PDF is downloaded through a blob URL, and the HTML preview opens in a
+  new tab.
 - **SBOM / CBOM**: the result of `POST /api/generate`, or a local
   `.cdx.json` file read in the browser.
 
@@ -211,5 +221,7 @@ else is kept between visits.
   line, an added key lands before the next comment banner, comments
   survive, numeric-looking strings stay strings;
 - the CLI exit codes;
+- the report: template context, HTML escaping, PDF text, a custom
+  template, a missing logo;
 - the UI API, against a real server on a random port: save with backup,
   409 conflict, 415 and 403 rejections.

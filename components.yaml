@@ -117,6 +117,50 @@ package:
             adopted_in: "1.0.0"
             rationale: "Baseline at start of review tracking."
 
+    - name: "Jinja2"
+      version: "3.1.6"
+      type: library
+      supplier: "Pallets"
+      supplier_url: "https://palletsprojects.com/p/jinja/"
+      license: "BSD-3-Clause"
+      spdx_expression: "BSD-3-Clause"
+      purl: "pkg:pypi/jinja2@3.1.6"
+      description: "Renders the review report template (HTML and PDF output)."
+      review:
+        latest_available: "3.1.6"
+        history:
+          - held: 2026-12-18
+            outcome: "Tracking started at 3.1.6, the latest release."
+        upstream_releases:
+          - version: "3.1.6"
+            assessed: 2026-12-18
+            decision: adopt
+            adopted_in: "1.0.0"
+            rationale: "Baseline at start of review tracking."
+
+    - name: "xhtml2pdf"
+      version: "0.2.29"
+      type: library
+      supplier: "xhtml2pdf maintainers"
+      supplier_url: "https://github.com/xhtml2pdf/xhtml2pdf"
+      license: "Apache-2.0"
+      spdx_expression: "Apache-2.0"
+      purl: "pkg:pypi/xhtml2pdf@0.2.29"
+      description: >
+        Converts the report HTML to PDF. Optional (requirements-pdf.txt);
+        brings in ReportLab, pypdf and others, not listed here.
+      review:
+        latest_available: "0.2.29"
+        history:
+          - held: 2026-12-18
+            outcome: "Tracking started at 0.2.29, the latest release."
+        upstream_releases:
+          - version: "0.2.29"
+            assessed: 2026-12-18
+            decision: adopt
+            adopted_in: "1.0.0"
+            rationale: "Baseline at start of review tracking."
+
     - name: "jsonschema"
       version: "4.26.0"
       type: library

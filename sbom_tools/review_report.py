@@ -5,11 +5,16 @@ Usage:
     python -m sbom_tools.review_report --manifest components.yaml
     python -m sbom_tools.review_report --manifest components.yaml -o review.md
     python -m sbom_tools.review_report --manifest components.yaml --strict
+    python -m sbom_tools.review_report --pdf review.pdf --reviewer "A. Engineer"
+    python -m sbom_tools.review_report --html review.html --template my-report.html
 
 Prints each review issue (overdue review, unassessed release, shipped
 version not matching the release log, ...) to stderr. With --strict the
 exit status is 1 when there are issues, so it can gate a CI pipeline or a
 release.
+
+--pdf and --html write the branded report (logo, template and colours from
+metadata.report in components.yaml - see docs/report-templates.md).
 """
 
 import argparse
@@ -24,6 +29,7 @@ from sbom_tools.component_review import (
     load_component_reviews,
     review_issue_lines,
 )
+from sbom_tools.review_pdf import ReportError, build_report
 from sbom_tools.sections import review_interval_months
 
 
@@ -33,6 +39,10 @@ def main(argv=None) -> int:
                         help="Path to components.yaml (default: ./components.yaml)")
     parser.add_argument("-o", "--output", help="Markdown file to write (default: stdout)")
     parser.add_argument("--today", help="Judge due dates as at this YYYY-MM-DD (default: today)")
+    parser.add_argument("--pdf", help="Also write the branded report as a PDF to this file")
+    parser.add_argument("--html", help="Also write the branded report as HTML to this file")
+    parser.add_argument("--template", help="Report template (default: metadata.report.template, else built in)")
+    parser.add_argument("--reviewer", default="", help="Name shown as 'prepared by' in the PDF/HTML report")
     parser.add_argument("--strict", action="store_true",
                         help="Exit with status 1 if there are any review issues")
     args = parser.parse_args(argv)
@@ -47,6 +57,22 @@ def main(argv=None) -> int:
         print(f"Wrote {args.output}", file=sys.stderr)
     else:
         sys.stdout.write(report)
+
+    for fmt, target in (("pdf", args.pdf), ("html", args.html)):
+        if not target:
+            continue
+        try:
+            out = build_report(manifest, Path(args.manifest), fmt, today=today,
+                               reviewer=args.reviewer,
+                               template=Path(args.template) if args.template else None)
+        except ReportError as exc:
+            print(f"[error] {exc}", file=sys.stderr)
+            return 2
+        if isinstance(out, str):
+            Path(target).write_text(out, encoding="utf-8")
+        else:
+            Path(target).write_bytes(out)
+        print(f"Wrote {target}", file=sys.stderr)
 
     issues = review_issue_lines(reviews)
     for line in issues:

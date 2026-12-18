@@ -12,10 +12,12 @@ dependencies = [
     "PyYAML>=6.0",
     "ruamel.yaml>=0.18",
     "cyclonedx-python-lib[json-validation]>=8.0",
+    "Jinja2>=3.1",
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=8.0"]
+pdf = ["xhtml2pdf>=0.2.16"]
+dev = ["xhtml2pdf>=0.2.16", "pytest>=8.0"]
 
 [project.scripts]
 sbom-generate = "sbom_tools.generate_sbom:main"
@@ -26,7 +28,7 @@ sbom-ui = "sbom_tools.ui:main"
 packages = ["sbom_tools"]
 
 [tool.setuptools.package-data]
-sbom_tools = ["ui.html"]
+sbom_tools = ["ui.html", "templates/*.html"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

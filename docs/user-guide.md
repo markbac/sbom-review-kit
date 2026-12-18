@@ -18,13 +18,15 @@ Python 3.10 or later.
 
 ```bash
 pip install -r requirements.txt          # to use the tools
+pip install -r requirements-pdf.txt      # also PDF review reports
 pip install -r requirements-dev.txt      # also to run the tests
 pip install .                            # optional: adds the sbom-* commands
 ```
 
 Dependencies: PyYAML (reading), ruamel.yaml (comment-preserving writes
-from the UI), and cyclonedx-python-lib with its json-validation extra
-(schema validation of every document written).
+from the UI), cyclonedx-python-lib with its json-validation extra
+(schema validation of every document written) and Jinja2 (report
+template). PDF output also needs xhtml2pdf.
 
 ## Where to start
 
@@ -47,7 +49,7 @@ The file has four kinds of top-level key:
 
 | Key | Purpose |
 |---|---|
-| `metadata` | Document settings: `project`, `supplier`, `property_namespace`, `review_interval_months` |
+| `metadata` | Document settings: `project`, `supplier`, `property_namespace`, `review_interval_months`, `report` (PDF branding, see [report-templates.md](report-templates.md)) |
 | `product` | The product the SBOM describes: `name`, `version`, `type`, `supplier`, `description`, `copyright`, `cpe` |
 | `structure` | Optional: assemblies the components sit in |
 | `cryptographic_assets` | Optional: the crypto inventory that becomes the CBOM |
@@ -153,6 +155,7 @@ releases go in each component's review log.
 
 ```bash
 python -m sbom_tools.review_report [--manifest components.yaml] [-o review.md] [--today YYYY-MM-DD] [--strict]
+       [--pdf review.pdf] [--html review.html] [--template FILE] [--reviewer NAME]
 ```
 
 Writes the Markdown report (to stdout without `-o`). The report has
@@ -161,6 +164,10 @@ history, and every release assessment with its reason. Each issue is
 also printed to stderr. `--strict` exits with status 1 if there are any
 issues. `--today` judges due dates as at another day, for reproducible
 output.
+
+`--pdf` and `--html` also write the branded report, with your logo and
+template (see [report-templates.md](report-templates.md)). `--reviewer`
+is shown as *prepared by*.
 
 ### SBOM and CBOM
 
@@ -190,11 +197,11 @@ opens the browser. See [ui-guide.md](ui-guide.md).
 A typical release pipeline step:
 
 ```bash
-python -m sbom_tools.review_report -o review.md --strict     # block on review issues
+python -m sbom_tools.review_report -o review.md --pdf review.pdf --strict   # block on review issues
 python -m sbom_tools.generate_sbom --version "$VERSION" --fail-unknown-versions
 ```
 
-Publish `review.md`, `sbom-$VERSION.cdx.json` and `cbom-$VERSION.cdx.json`
+Publish `review.md` or `review.pdf`, `sbom-$VERSION.cdx.json` and `cbom-$VERSION.cdx.json`
 with the release. If an overdue review shouldn't block a build, drop
 `--strict` and keep the report as an artifact. The issues still show in
 the log.
@@ -206,4 +213,6 @@ the log.
 | `SBOM failed CycloneDX 1.6 validation` | A field has a value CycloneDX doesn't allow, often a component `type` or a licence id that isn't on the SPDX list. Put non-SPDX licences in `license` instead of `spdx_expression`. |
 | `provided_by 'X' matches no component name` | Spelling must match a component's `name` exactly. The asset falls back to the product. |
 | A component is missing from the review | It sits under a `first_party` key, or its section isn't a list of mappings with a `name`. |
+| `PDF output needs xhtml2pdf` | `pip install -r requirements-pdf.txt` |
+| `report logo not found` | `metadata.report.logo` is relative to `components.yaml` |
 | UI says the file changed on disk | Someone (or git) changed `components.yaml` since the UI loaded it. Reload, then make your edits again. |

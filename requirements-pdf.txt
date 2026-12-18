@@ -1,0 +1,4 @@
+# PDF output of the review report (python -m sbom_tools.review_report --pdf,
+# and the UI's PDF buttons). HTML output needs only requirements.txt.
+-r requirements.txt
+xhtml2pdf>=0.2.16

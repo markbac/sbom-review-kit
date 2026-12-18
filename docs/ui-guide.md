@@ -79,7 +79,9 @@ those changes. Reload and make your edits again.
 
 ![Review tab with ExampleTLS expanded](images/ui-review-status.jpg)
 
-The top of the tab starts a **guided review** (below). Under it:
+The top of the tab starts a **guided review** (below), and has the
+**PDF report** button (see [Review report (PDF)](#review-report-pdf)).
+Under it:
 
 - **Totals**: how many components are current, due soon, overdue or
   never reviewed, and the number of open issues.
@@ -102,8 +104,9 @@ takes the components one at a time:
 
 ![Guided review, steps 1 and 2](images/ui-guided-review-1.jpg)
 
-The header shows your progress (*Reviewing 1 of 4*). Each component in
-the review has a chip; click one to jump to it. **Previous** and
+The header shows your progress (*Reviewing 1 of 4*) and the **PDF of
+this review** button. Each component in the review has a chip; click one
+to jump to it. **Previous** and
 **Skip** move between components. **Finish** ends the review.
 
 The component card shows what ships and its current status and issues.
@@ -130,7 +133,30 @@ For a component that has never been reviewed, step 1 is **Start
 tracking** instead, which records the baseline.
 
 When you've been through the list, press **Save**. The whole review
-lands in `components.yaml` as one change you can commit.
+lands in `components.yaml` as one change you can commit. Then press
+**PDF of this review** to download the record of that review.
+
+## Review report (PDF)
+
+The Review tab has three report buttons:
+
+| Button | Where | Covers |
+|---|---|---|
+| **PDF report (all components)** | Review tab | Every third-party component |
+| **PDF of this review** | Guided review header | The components completed in this guided review, or the whole queue if none are completed yet |
+| **Preview** | Next to either | The same report as HTML, in a new tab |
+
+The PDF is named `component-review-<product>-<date>.pdf`. It uses your
+current edits, including unsaved ones. The reviewer name you entered
+appears as *prepared by*.
+
+![First page of the PDF report](images/report-pdf-page1.png)
+
+The logo, title, colours, classification and footer come from
+`metadata.report` in `components.yaml`, and the layout from a template
+you can replace. See [report-templates.md](report-templates.md). PDF
+output needs `pip install -r requirements-pdf.txt`. Without it, the UI
+says so when you press the button, and Preview still works.
 
 ## SBOM tab
 

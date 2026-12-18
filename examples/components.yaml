@@ -30,6 +30,13 @@ metadata:
   supplier_url: "https://example.com/"
   property_namespace: "example"   # prefix of the SBOM properties this tool writes
   review_interval_months: 6       # component review cycle
+  report:                         # PDF/HTML review report branding
+    title: "Component Review"
+    logo: "logo.png"              # PNG or JPEG, relative to this file
+    accent_colour: "#1f4e79"
+    classification: "Internal"
+    footer: "Example Devices Ltd - illustrative data"
+    # template: "my-report.html"  # your own template (default: built in)
 
 product:
   name: "Example Smart Sensor"
