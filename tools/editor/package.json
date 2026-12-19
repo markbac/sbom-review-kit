@@ -1,0 +1,15 @@
+{
+  "name": "sbom-review-kit-yaml-editor",
+  "private": true,
+  "description": "Builds sbom_tools/static/yaml-editor.js (CodeMirror 6 + YAML) for the UI's YAML tab, and its licence notices. Run: npm ci && npm run build",
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "dependencies": {
+    "codemirror": "6.0.2",
+    "@codemirror/lang-yaml": "6.1.4"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}

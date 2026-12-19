@@ -49,6 +49,9 @@ from sbom_tools.sections import iter_sections
 HERE = Path(__file__).resolve().parent
 
 MANIFEST: Path = Path("components.yaml")
+# the only static files served (fixed names, so no path comes from a request)
+STATIC = {"/static/yaml-editor.js": "text/javascript",
+          "/static/yaml-editor.LICENSES.txt": "text/plain"}
 MAX_BODY = 10 * 1024 * 1024        # largest request accepted (uploads)
 # Host names the server answers to (the Host header without its port).
 ALLOWED_HOSTS = {"127.0.0.1", "localhost"}
@@ -173,12 +176,26 @@ class BadRequest(Exception):
     pass
 
 
+def yaml_error_text(exc) -> str:
+    """A YAML error as one line, where it went wrong first:
+    'line 101, column 18: expected <block end>, but found '<scalar>'
+    (while parsing a block mapping at line 98)'. The page marks that line."""
+    pm = getattr(exc, "problem_mark", None)
+    if pm is None:
+        return str(exc).replace('in "<unicode string>", ', "").replace(' "<unicode string>",', "")
+    text = f"line {pm.line + 1}, column {pm.column + 1}: {getattr(exc, 'problem', '') or 'error'}"
+    cm, context = getattr(exc, "context_mark", None), getattr(exc, "context", None)
+    if context:
+        text += f" ({context}" + (f" at line {cm.line + 1}" if cm else "") + ")"
+    return text
+
+
 def parse_upload(text: str):
     """Parse an uploaded components.yaml. Returns (round-trip doc, plain doc)."""
     try:
         doc = rt.make_yaml().load(text)
     except Exception as exc:
-        raise BadRequest(f"Not valid YAML: {exc}") from exc
+        raise BadRequest(f"Not valid YAML: {yaml_error_text(exc)}") from exc
     plain = rt.to_plain(doc)
     if not isinstance(plain, dict):
         raise BadRequest("Not a components.yaml: the top level must be a mapping of sections")
@@ -340,8 +357,9 @@ class Handler(BaseHTTPRequestHandler):
         text = content_type.startswith("text/") or content_type == "application/json"
         self.send_header("Content-Type", content_type + ("; charset=utf-8" if text else ""))
         self.send_header("Content-Length", str(len(data)))
-        self.send_header("Cache-Control", "no-store")
-        for key, value in (headers or {}).items():
+        headers = dict(headers or {})
+        self.send_header("Cache-Control", headers.pop("Cache-Control", "no-store"))
+        for key, value in headers.items():
             self.send_header(key, value)
         self.end_headers()
         self.wfile.write(data)
@@ -381,10 +399,20 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if not self._host_ok():
             return
-        if self.path in ("/", "/index.html"):
+        path = self.path.split("?", 1)[0]
+        if path in ("/", "/index.html"):
             self._send(200, (HERE / "ui.html").read_bytes(), "text/html")
-        elif self.path == "/api/manifest":
+        elif path == "/api/manifest":
             self._guard(read_manifest)
+        elif path in STATIC:
+            # the bundled YAML editor; if it isn't installed the page
+            # gets a 404 and falls back to its plain text box. The page
+            # adds ?v=<version>, so an upgrade isn't hidden by the cache.
+            file = HERE / "static" / path.rsplit("/", 1)[1]
+            if file.is_file():
+                self._send(200, file.read_bytes(), STATIC[path], {"Cache-Control": "max-age=86400"})
+            else:
+                self._send(404, {"error": "not installed"})
         else:
             self._send(404, {"error": "not found"})
 

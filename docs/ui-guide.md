@@ -1,8 +1,8 @@
 # UI guide
 
 The web UI edits `components.yaml`, runs the component review and shows
-the SBOM and CBOM. It runs on your own machine. Nothing is uploaded, and
-the page loads no external scripts.
+the SBOM and CBOM. It runs on your own machine, or as a shared service
+in Docker ([docker.md](docker.md)). The page loads no external scripts.
 
 ```bash
 python -m sbom_tools.ui --manifest examples/components.yaml
@@ -14,10 +14,16 @@ it to other machines (there is no login). To run it as a service, see
 [docker.md](docker.md). Stop it with Ctrl+C. The screenshots
 below use the example product, as at 2026-12-18.
 
-The header shows the file being edited, with two buttons:
+The header shows the kit's version and the file being edited, with
+these buttons:
 
+- **Upload…** and **Download ▾**: see [Upload and download](#upload-and-download).
+- **Help** (or **F1**): how to use the page, including a step-by-step
+  guide to doing a review. **About**: the version and the file open.
 - **Reload** throws away unsaved edits and re-reads the file.
 - **Save** (or **Ctrl+S**) writes your edits to the file.
+
+There are five tabs: Components, Review, SBOM, CBOM and YAML.
 
 The UI saves nothing until you press Save. While there are unsaved
 edits the header shows *Unsaved changes*, and the browser warns before
@@ -148,9 +154,17 @@ The Review tab has three report buttons:
 | **PDF of this review** | Guided review header | The components completed in this guided review, or the whole queue if none are completed yet |
 | **Preview** | Next to either | The same report as HTML, in a new tab |
 
+![Report details: prepared by, logo and generated time](images/ui-report-details.jpg)
+
+Each opens **Report details** first: enter who prepared the report
+(required; your name is remembered in this browser) and, if you like,
+upload or remove the logo. The logo is stored on the server beside
+`components.yaml`; Save to keep the link to it in the file.
+
 The PDF is named `component-review-<product>-<date>.pdf`. It uses your
-current edits, including unsaved ones. The reviewer name you entered
-appears as *prepared by*.
+current edits, including unsaved ones. The cover shows who prepared it
+and when it was generated, and every page footer repeats the generated
+date and time.
 
 ![First page of the PDF report](images/report-pdf-page1.png)
 
@@ -205,18 +219,27 @@ crypto properties and the raw JSON.
 
 ## YAML tab
 
-The whole `components.yaml` as plain text, comments included, for
-changes that are quicker to type than to click (or that the form
-editor doesn't offer).
+The whole `components.yaml` as text, comments included, for changes
+that are quicker to type than to click (or that the form editor doesn't
+offer).
+
+![YAML tab with a syntax error marked](images/ui-yaml.jpg)
+
+The editor is [CodeMirror 6](https://codemirror.net/), bundled with the
+kit: YAML colouring, line numbers, folding (the arrows in the gutter),
+search and replace (Ctrl+F), undo, bracket matching and two-space
+indentation. If the bundle isn't installed (`sbom_tools/static/` missing
+from a custom install), the tab says *Basic editor* and uses a plain
+text box with the same Apply, Revert and Save.
 
 - **Apply** (Ctrl+Enter) checks the text and makes it the document the
   other tabs show. It is not written yet: **Save** (Ctrl+S, which
   applies first) writes the file, keeping the comments as typed.
-- A mistake is reported with its line and column, and the other tabs
-  keep the last good version. Fix it or press **Revert** before leaving
-  the tab.
-- Tab inserts two spaces. Edits made in the other tabs show here the
-  next time the tab is opened.
+- A mistake is reported with its line and column, marked in the editor
+  (hover the marker for the message), and the other tabs keep the last
+  good version. Fix it or press **Revert** before leaving the tab.
+- Tab indents by two spaces (Shift+Tab outdents). Edits made in the
+  other tabs show here the next time the tab is opened.
 
 ## Upload and download
 
@@ -250,8 +273,10 @@ shows the version of the kit.
 
 ## Security
 
-The server listens on 127.0.0.1 only, unless you start it with `--host`. It reads and writes the one file
-it was started with, and accepts edits only as JSON requests, so another
-web page in your browser can't post changes to it. It has no login, so
-don't expose it on a network. See
-[design.md](design.md#local-web-ui-security).
+The server listens on 127.0.0.1 only, unless you start it with
+`--host` (as the Docker image does). It writes only the file it was
+started with, its backup and an uploaded report logo, and accepts edits
+only as JSON requests, so another web page in your browser can't post
+changes to it. It has no login: when it is served to other machines,
+anyone who can reach it can change the file, so keep it on a trusted
+network. See [design.md](design.md#web-ui-security).

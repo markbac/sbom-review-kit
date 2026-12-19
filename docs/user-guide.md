@@ -138,7 +138,8 @@ names the component (or a list of components) that implements the
 asset. Entries without it are attached to the product. `used_by` (a
 name or a list, optional) names the components that rely on the asset;
 each gets a CycloneDX `dependsOn` on it, and the UI shows it under
-"Used by". Shorthand
+"Used by". The same `used_by` key works on a component's own `crypto`
+entries. Shorthand
 primitive names are mapped to CycloneDX values: `key-agreement` becomes
 `key-agree`, `aead` becomes `ae`, and `cipher` becomes `block-cipher`.
 See [worked-example.md](worked-example.md#the-cbom) for the output.
@@ -170,7 +171,8 @@ output.
 
 `--pdf` and `--html` also write the branded report, with your logo and
 template (see [report-templates.md](report-templates.md)). `--reviewer`
-is shown as *prepared by*.
+is shown as *prepared by* in every format; the date and time the report
+was generated are always shown.
 
 ### SBOM and CBOM
 
@@ -190,10 +192,20 @@ has no version.
 
 ```bash
 python -m sbom_tools.ui [--manifest components.yaml] [--port 8765] [--no-browser]
+       [--host 127.0.0.1] [--allowed-hosts NAME,NAME]
 ```
 
 Serves the editor on `http://127.0.0.1:8765` (this machine only) and
 opens the browser. See [ui-guide.md](ui-guide.md).
+
+To use it from other machines, `--host 0.0.0.0` listens on every
+interface and `--allowed-hosts` lists the names or addresses people will
+type into the browser (any other name is refused, see
+[design.md](design.md#web-ui-security)). There is no login, so do this
+only on a network you trust. Each option can also come from the
+environment: `SBOM_MANIFEST`, `SBOM_UI_HOST`, `SBOM_UI_PORT`,
+`SBOM_UI_ALLOWED_HOSTS`. The Docker image sets them; see
+[docker.md](docker.md).
 
 ## Using it in CI
 
@@ -218,5 +230,7 @@ the log.
 | `used_by 'X' matches no component name` | As above; that link is left out. |
 | A component is missing from the review | It sits under a `first_party` key, or its section isn't a list of mappings with a `name`. |
 | `PDF output needs xhtml2pdf` | `pip install -r requirements-pdf.txt` |
-| `report logo not found` | `metadata.report.logo` is relative to `components.yaml` |
+| `report logo not found` | `metadata.report.logo` is relative to `components.yaml`. The command line stops; the UI makes the report without the logo and says so |
+| `403 unexpected Host header` in the browser | The UI was opened by a name or address not given with `--allowed-hosts` (`SBOM_ALLOWED_HOSTS` in Docker) |
+| Logo upload refused | It must be a PNG, JPEG or GIF of 2 MB or less |
 | UI says the file changed on disk | Someone (or git) changed `components.yaml` since the UI loaded it. Reload, then make your edits again. |

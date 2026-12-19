@@ -8,4 +8,5 @@ dist/
 *.bak
 .pytest_cache/
 /data/
+node_modules/
 .env

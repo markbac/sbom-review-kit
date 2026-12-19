@@ -146,8 +146,11 @@ release while any of these are open.
   decision with its reason. See
   [`examples/output/review-2026-12-18.md`](../examples/output/review-2026-12-18.md).
 - **The PDF report** has the same content with your logo and template,
-  for filing or sending. It can also cover a single review: the UI's
-  *PDF of this review*. See [report-templates.md](report-templates.md).
+  for filing or sending, and records who prepared it and when it was
+  generated (the UI won't make one without a name). It can also cover a
+  single review: the UI's *PDF of this review*. See
+  [report-templates.md](report-templates.md). The UI's **Download** menu
+  gives the report, SBOM and CBOM together as a ZIP.
 - **The SBOM** has a summary per component as `<ns>:review:*`
   properties: last reviewed, next review, reviewer, the dates of all
   reviews held, the latest available release, the shipped release's
@@ -170,3 +173,5 @@ release while any of these are open.
 - Review components together if you like (the UI's guided review steps
   through everything due), but record each component's review
   separately.
+- The UI's **Help** (F1) has a short version of this process to hand
+  while reviewing.

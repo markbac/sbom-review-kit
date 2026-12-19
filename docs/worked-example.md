@@ -125,8 +125,9 @@ cryptographic_assets:
     - name: "SHA-256"
       provided_by: ["ExampleTLS", "ExampleBoot"]
     - name: "ECDSA-P256 (image verification)"   # provided_by: ExampleBoot
+                                                # used_by: Bootloader Customisations
   protocols:
-    - name: "TLS 1.3"
+    - name: "TLS 1.3"               # provided_by: ExampleTLS, used_by: Sensor Application
   certificates:
     - name: "Device Certificate"    # signature_algorithm: ECDSA-P256-SHA256
   related_material:
@@ -337,4 +338,5 @@ python -m sbom_tools.ui --manifest examples/components.yaml
 ```
 
 The [UI guide](ui-guide.md) uses this same example for every
-screenshot.
+screenshot. The CBOM tab shows the links above as a tree: under each
+component, the assets it provides (↳) and the assets it uses (⇢).

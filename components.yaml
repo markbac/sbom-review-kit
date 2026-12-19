@@ -171,6 +171,33 @@ package:
       purl: "pkg:pypi/jsonschema@4.26.0"
       description: "Schema validation engine used by cyclonedx-python-lib's json-validation extra."
 
+    - name: "CodeMirror"
+      version: "6.0.2"
+      type: library
+      supplier: "CodeMirror contributors"
+      supplier_url: "https://codemirror.net/"
+      license: "MIT"
+      spdx_expression: "MIT"
+      purl: "pkg:npm/codemirror@6.0.2"
+      location: "sbom_tools/static/yaml-editor.js (built from tools/editor/)"
+      description: >
+        Editor in the UI's YAML tab, with @codemirror/lang-yaml 6.1.4. Bundled
+        with its dependencies (the @codemirror/* and @lezer/* packages, crelt,
+        style-mod, w3c-keyname; exact versions in tools/editor/package-lock.json,
+        licences in yaml-editor.LICENSES.txt). Optional: without the bundle the
+        UI falls back to a plain text box.
+      review:
+        latest_available: "6.0.2"
+        history:
+          - held: 2026-12-19
+            outcome: "Added at 6.0.2 (lang-yaml 6.1.4), the latest releases."
+        upstream_releases:
+          - version: "6.0.2"
+            assessed: 2026-12-19
+            decision: adopt
+            adopted_in: "1.1.0"
+            rationale: "Baseline: added for the YAML editor in 1.1.0."
+
 
 # =============================================================================
 # RUNTIME AND DEVELOPMENT TOOLS
@@ -209,6 +236,16 @@ development:
           decision: adopt
           adopted_in: "1.0.0"
           rationale: "Baseline at start of review tracking."
+
+  - name: "esbuild"
+    version: "0.28.2"
+    type: application
+    supplier: "esbuild contributors"
+    supplier_url: "https://esbuild.github.io/"
+    license: "MIT"
+    spdx_expression: "MIT"
+    purl: "pkg:npm/esbuild@0.28.2"
+    description: "Bundles the YAML editor (tools/editor). Only needed to rebuild yaml-editor.js; not shipped."
 
 
 # =============================================================================

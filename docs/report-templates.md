@@ -29,8 +29,10 @@ install:
 pip install -r requirements-pdf.txt          # or: pip install .[pdf]
 ```
 
-**From the UI** (see [ui-guide.md](ui-guide.md#review-report-pdf)), on
-the Review tab:
+**From the UI** (see [ui-guide.md](ui-guide.md#review-report-pdf)),
+every report first opens **Report details**: who prepared it (required)
+and the logo, which you can upload (PNG, JPEG or GIF, up to 2 MB) or
+remove there. On the Review tab:
 
 - **PDF report (all components)** covers every third-party component.
 - **PDF of this review**, during a guided review, covers only the
@@ -39,6 +41,9 @@ the Review tab:
   meeting.
 - **Preview** opens the same report as HTML in a new tab, which is quick
   while you're adjusting a template.
+
+The **Download** menu in the header also gives the PDF, the Markdown
+report, or both with the SBOM, CBOM and YAML in one ZIP.
 
 The report uses your current edits, saved or not. Save as well, so that
 `components.yaml` matches the PDF you file.
@@ -68,7 +73,13 @@ metadata:
     template: "my-report.html"           # your own template (optional)
 ```
 
-`logo` and `template` paths are relative to `components.yaml`. The logo
+`logo` and `template` paths are relative to `components.yaml`. A logo
+uploaded in the UI is stored beside `components.yaml` as
+`report-logo.png` (or `.jpg`, `.gif`; the previous one is kept as
+`.bak`) and `logo` is set to that name: Save to keep it. In the UI, a
+logo or template that can't be found is left out with a note rather than
+stopping the report (handy for an uploaded `components.yaml`); the
+command line reports it as an error. The logo
 is embedded in the document, so the PDF and the HTML preview are both
 self-contained. A wide logo, roughly 3.5 : 1, suits the default layout,
 where it is drawn 150 pt wide.
@@ -91,7 +102,7 @@ Values are HTML-escaped automatically.
 | `product` | `name`, `version`, `supplier`, `description` |
 | `today` | Date the report is as at (`YYYY-MM-DD`) |
 | `generated` | When it was generated (`YYYY-MM-DD HH:MM`) |
-| `reviewer` | *Prepared by* name, may be empty |
+| `reviewer` | *Prepared by* name (always set from the UI; may be empty from the command line) |
 | `interval_months` | Review interval |
 | `scope` | `"all"`, or `"selected"` for a single review's PDF |
 | `components` | List of components, see below |

@@ -17,6 +17,11 @@ look at. Replace `data/components.yaml` with your own, and put your logo
 and any report template beside it. `metadata.report.logo` and
 `template` paths are relative to that file.
 
+Everything the UI writes goes in `data/`: `components.yaml`, its
+`.bak`, and a logo uploaded from the report dialog (`report-logo.png`).
+Uploading a `components.yaml` in the browser changes nothing there
+until you press Save.
+
 `data/` must be writable by the container user (uid 1000 by default; set
 `SBOM_UID`/`SBOM_GID` in `.env` to match the folder's owner). Saves also
 write `components.yaml.bak` there.

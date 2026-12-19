@@ -234,3 +234,26 @@ def test_ui_logo_upload(server, example_copy):
     assert (example_copy.parent / "report-logo.png.bak").exists()
     assert call(server + "/api/logo", {"data": base64.b64encode(b"<svg/>").decode()})[0] == 400
     assert call(server + "/api/logo", {"data": "not base64!"})[0] == 400
+
+
+def test_ui_serves_editor_bundle_or_404(server, monkeypatch, tmp_path):
+    from sbom_tools import ui
+    r = urllib.request.urlopen(server + "/static/yaml-editor.js")
+    assert r.headers["Content-Type"].startswith("text/javascript")
+    assert b"YamlEditor" in r.read()
+    assert b"MIT" in urllib.request.urlopen(server + "/static/yaml-editor.LICENSES.txt").read()
+    # nothing else under /static, and no paths from the request
+    for path in ("/static/ui.py", "/static/../ui.py", "/static/%2e%2e/ui.py"):
+        with pytest.raises(urllib.error.HTTPError) as e:
+            urllib.request.urlopen(server + path)
+        assert e.value.code == 404
+    # not installed: 404, and the page falls back to its text box
+    monkeypatch.setattr(ui, "HERE", tmp_path)
+    with pytest.raises(urllib.error.HTTPError) as e:
+        urllib.request.urlopen(server + "/static/yaml-editor.js")
+    assert e.value.code == 404
+
+
+def test_ui_get_ignores_query_string(server):
+    assert b"Components &amp; SBOM" in urllib.request.urlopen(server + "/?x=1").read()
+    assert urllib.request.urlopen(server + "/static/yaml-editor.js?v=1.1.0").status == 200

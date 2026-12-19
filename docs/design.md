@@ -14,8 +14,9 @@ Why the kit works the way it does, and what it deliberately leaves out.
    SBOM, CBOM and report are generated from it, never edited by hand.
 4. **Standard output.** CycloneDX 1.6, validated, readable by any SBOM
    tool.
-5. **Easy to adopt.** No server, database or account. The UI is
-   optional and runs locally.
+5. **Easy to adopt.** No database or account. The UI is optional; it
+   runs locally, or in Docker as a small service for a team on a trusted
+   network.
 
 ## Decisions
 
@@ -173,6 +174,52 @@ would touch every line. The UI therefore:
 
 An unchanged save is byte-identical, and the tests check this.
 
+The **YAML tab** goes the other way: it shows the document as it would
+be saved (the edited JSON merged into the file's text) and parses the
+text the user types with the same loader. Applied text becomes the base
+for the next save, so comments typed there are kept too. A parse error
+leaves the other tabs on the last good document.
+
+### Uploads stay in the browser; outputs are made from what is on screen
+
+An uploaded `components.yaml` is parsed by the server (so a bad file is
+rejected with a clear error) but not stored: it becomes the page's
+unsaved document, with its original text kept for comment-preserving
+output. Reviewing it, generating its SBOM and CBOM and downloading them
+touches nothing on the server. Only Save replaces the server's file,
+after a confirmation, with the usual backup.
+
+Every download (YAML, SBOM, CBOM, Markdown, PDF or ZIP) is built from
+the document the page sends, including unsaved edits, so what you
+download is what you are looking at. An invalid SBOM or CBOM is refused
+rather than downloaded. A logo or template named in the file but
+missing on the server is left out with a note (in the ZIP as
+`NOTES.txt`), because an uploaded file often refers to a logo on
+someone else's disk; the command line keeps treating that as an error.
+
+### A report always says who prepared it and when
+
+A review report is evidence, so the UI won't produce one without a
+*prepared by* name, and every report (PDF, HTML and Markdown) carries
+its generation date and time as well as the date the status is judged
+at. The name is remembered in the browser for next time; it is not an
+identity check (there is no login).
+
+The logo can be uploaded from the same dialog. It is stored under a
+fixed name (`report-logo.*`) beside `components.yaml` and checked to be
+a PNG, JPEG or GIF by its first bytes. A fixed name means a request can
+never choose where a file is written.
+
+### SBOM and CBOM as a tree in the UI
+
+The documents are flat lists with `dependencies`, which is accurate
+but hard to read. The UI rebuilds the hierarchy from them: the product,
+assemblies (`dependsOn`), components, and in the CBOM the assets each
+component provides (`provides`) and uses (`dependsOn` on a crypto
+asset). An asset with two providers appears under both. The tree is
+only a view: the files are unchanged, and a filter or the **List**
+button gives the flat list.
+
 ### Optimistic concurrency, plus a backup
 
 The page sends the hash of the file as it loaded it. The server refuses
@@ -181,14 +228,17 @@ to save if the file changed since: someone else edited it, or a
 lose someone's work. Each save also keeps the previous file as
 `components.yaml.bak`.
 
-### Local web UI security
+### Web UI security
 
 The UI can write a file in your repository, so it is locked down even
-though it is local:
+when it only runs on your own machine:
 
-- it listens on 127.0.0.1 only, unless started with `--host` (as in Docker), which prints a warning that there is no login;
-- it reads and writes only the one manifest it was started with: no
-  paths are accepted from requests;
+- it listens on 127.0.0.1 only, unless started with `--host` (as in
+  Docker), which prints a warning that there is no login;
+- it writes only the manifest it was started with, its `.bak`, and the
+  report logo under a fixed name beside it: no paths are accepted from
+  requests;
+- requests are limited to 10 MB and logos to 2 MB;
 - POSTs must be `application/json`. A web form from another site can't
   send that type, and a script can't send it to another origin without
   a CORS preflight, which the server never approves;
@@ -197,8 +247,12 @@ though it is local:
   at the server; the port is not compared, because Docker publishes it on another one;
 - the page loads no external scripts, fonts or styles.
 
-There is no login. It is a single-user local tool and must not be
-exposed on a network.
+There is no login. Locally it is a single-user tool. Served with
+`--host` or in Docker, anyone who can reach the port can read and change
+the file, so it belongs on a trusted network only, or behind a reverse
+proxy that does authentication. The Docker container also runs as a
+non-root user with a read-only filesystem and no capabilities, so only
+its data folder can be written.
 
 ### Report: an HTML template converted to PDF in Python
 
@@ -227,12 +281,24 @@ A *PDF of this review* is the same template restricted to the
 components completed in a guided review. That gives a per-meeting
 record without a second template.
 
-### No build step and no framework in the UI
+### No build step and no framework in the UI, with one bundled editor
 
 One HTML file with vanilla JavaScript means nothing to install, nothing
 to keep updated, no supply chain for a tool whose purpose is supply-chain
 hygiene, and it works offline. The UI is small enough that a framework
 would add more than it saves.
+
+The one exception is the YAML tab's editor. A code editor (colouring,
+line numbers, folding, search, undo) is a lot to write well, and
+CodeMirror 6 is the standard one. It is bundled, not fetched:
+`tools/editor/` pins the versions with a lockfile and builds one file,
+`sbom_tools/static/yaml-editor.js`, which is committed with its licence
+notices and served by the UI itself, so the page still loads nothing
+from other sites and needs no Node.js to run. The bundle is listed and
+reviewed in the kit's own `components.yaml` like any other component.
+It is optional: if it is missing or fails to load, the tab falls back to
+a plain text box with the same behaviour. Its URL carries the kit
+version, so an upgrade isn't hidden by the browser cache.
 
 ## Limitations
 

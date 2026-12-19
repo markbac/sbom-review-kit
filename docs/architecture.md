@@ -3,8 +3,9 @@
 The kit is a small Python package, `sbom_tools`, with three entry
 points: the review report, the SBOM/CBOM generator, and a local web UI.
 All three read the same `components.yaml`. Nothing is stored anywhere
-else: no database and no cache, and the UI keeps no state on the
-server.
+else: no database and no cache. The only files the UI writes are that
+file, its `.bak`, and an uploaded report logo beside it. It keeps no
+session state on the server.
 
 ## Overview
 
@@ -37,7 +38,9 @@ flowchart TB
     UI --> CR
     UI --> G
     UI <--> RT <--> Y
-    H <-->|JSON over 127.0.0.1| UI
+    H <-->|JSON over HTTP| UI
+    UI --> LG[(report-logo.*)]
+    LG --> RP
 ```
 
 ## Modules
@@ -49,10 +52,12 @@ flowchart TB
 | `review_report.py` | Command line for the report; `--strict` exit status; `--pdf` / `--html` | `component_review`, `review_pdf` |
 | `review_pdf.py` | Branded report: build the template context, render the Jinja2 template (built in or yours), convert to PDF | `component_review`, Jinja2, xhtml2pdf (optional) |
 | `templates/review_report.html` | Default report template | – |
-| `generate_sbom.py` | Build the CycloneDX SBOM (components, assemblies, review properties, release notes) and CBOM (crypto assets, `provides` links); validate; command line | `sections`, PyYAML, cyclonedx-python-lib |
+| `generate_sbom.py` | Build the CycloneDX SBOM (components, assemblies, review properties, release notes) and CBOM (crypto assets, `provides` links for `provided_by`, `dependsOn` links for `used_by`); validate; command line | `sections`, PyYAML, cyclonedx-python-lib |
 | `yaml_roundtrip.py` | Load YAML keeping comments, merge an edited plain document into it, dump; file hash | ruamel.yaml |
-| `ui.py` | HTTP server: serves `ui.html` and a JSON API; calls the other modules | all of the above |
-| `ui.html` | The whole UI: HTML, CSS and vanilla JavaScript in one file, no build step, no external resources | – |
+| `ui.py` | HTTP server: serves `ui.html` and a JSON API (edit, review, generate, upload, download, reports, logo); calls the other modules | all of the above |
+| `ui.html` | The whole UI: HTML, CSS and vanilla JavaScript in one file, no build step, no external resources | `static/yaml-editor.js` (optional) |
+| `static/yaml-editor.js` | CodeMirror 6 with YAML support, bundled by `tools/editor/` (esbuild) into one file exposing `YamlEditor.create()`; licences in `yaml-editor.LICENSES.txt` | – |
+| `__init__.py` | `__version__`, shown in the UI and written as the tool version in every SBOM/CBOM | – |
 
 ### Section discovery (`sections.py`)
 
@@ -120,8 +125,8 @@ flowchart LR
     F --> CC[per-component crypto lists]
     INV --> BA[build_inventory_asset]
     CC --> BA
-    BA --> P[resolve provided_by<br/>to component refs]
-    P --> CB[CBOM: assets + providers<br/>+ provides dependencies]
+    BA --> P[resolve provided_by and used_by<br/>to component refs]
+    P --> CB[CBOM: assets + linked components<br/>provides + dependsOn]
     SB --> V{CycloneDX 1.6<br/>schema valid?}
     CB --> V
     V -- yes --> W[write file]
@@ -131,32 +136,47 @@ flowchart LR
 `configure(manifest)` sets the property namespace before each build.
 Each component's `bom-ref` comes from its section and name, so it is the
 same from one run to the next and the SBOM and CBOM agree on it. The
-CBOM includes only the components that provide an asset, plus the
-assemblies that contain them.
+CBOM includes only the components that provide or use an asset, plus
+the assemblies that contain them. A provider gets a `provides` entry
+listing its assets; a user gets the assets added to its `dependsOn`,
+next to any containment links.
 
 ## Web UI
 
 ### Server (`ui.py`)
 
 A `ThreadingHTTPServer` from the standard library, bound to
-`127.0.0.1`. It holds no state except the manifest path. Every request
-carries the whole document, so the browser is the only place edits live
-until they are saved.
+`127.0.0.1` unless `--host` says otherwise (Docker uses `0.0.0.0`).
+Settings come from the command line or `SBOM_*` environment variables.
+It holds no state except the manifest path. Every request carries the
+whole document, so the browser is the only place edits live until they
+are saved.
 
 | Method and path | Request | Response |
 |---|---|---|
 | `GET /` | – | `ui.html` |
-| `GET /api/manifest` | – | `{path, hash, doc, review_sections}` |
+| `GET /api/manifest` | – | `{path, hash, doc, review_sections, version}` |
+| `GET /static/yaml-editor.js`, `/static/yaml-editor.LICENSES.txt` | – | the editor bundle and its licences (only these two names are served); **404** if not installed. A query string (`?v=<version>`) is ignored |
 | `POST /api/review` | `{doc}` | `{components: [status, issues, history, releases …]}` |
 | `POST /api/generate` | `{doc, version, nested}` | `{sbom, sbom_errors, cbom, cbom_errors, warnings}` |
-| `POST /api/report` | `{doc, format: pdf\|html, components?, reviewer?}` | the report as `application/pdf` or `text/html`; **400** for a bad report setting |
-| `POST /api/save` | `{doc, hash}` | `{hash, doc, review_sections}`, or **409** if the file changed on disk |
+| `POST /api/upload` | `{text}` | `{doc, review_sections}`: the text parsed and checked to look like a components file; **400** with the line and column if not. Nothing is stored |
+| `POST /api/yaml` | `{doc, base_text?}` | `{text}`: the document as YAML, merged into `base_text` (an uploaded or typed file) or the file on disk, so comments are kept |
+| `POST /api/report` | `{doc, format: pdf\|html, components?, reviewer}` | the report as `application/pdf` or `text/html` |
+| `POST /api/download` | `{doc, what: yaml\|sbom\|cbom\|md\|pdf\|zip, base_text?, filename?, reviewer?, version?}` | the file, with `Content-Disposition` naming it; **400** if the SBOM or CBOM would be invalid |
+| `POST /api/logo` | `{data}` (base64) | `{logo, bytes}`: stored as `report-logo.png/.jpg/.gif` beside the manifest, previous one kept as `.bak`; **400** unless PNG, JPEG or GIF of 2 MB at most |
+| `POST /api/save` | `{doc, hash, base_text?}` | `{hash, doc, review_sections}`, or **409** if the file changed on disk |
+
+Report and download responses carry an `X-Notes` header: a JSON list of
+things left out (a logo or template not found on the server) or
+generator warnings, which the page shows. Errors are `{error}` with
+**400** for bad input and **500** for anything unexpected.
 
 Every request is checked first:
 
 - the `Host` header (port ignored) must be `127.0.0.1`, `localhost` or a name given with `--allowed-hosts`,
   otherwise **403**;
-- a POST must have `Content-Type: application/json`, otherwise **415**.
+- a POST must have `Content-Type: application/json`, otherwise **415**;
+- a body over 10 MB is refused with **400**.
 
 ### Saving
 
@@ -174,7 +194,7 @@ sequenceDiagram
     alt hash differs
         S-->>B: 409 changed on disk
     else unchanged
-        S->>S: merge edited doc into the commented YAML tree
+        S->>S: merge edited doc into the commented YAML tree<br/>(the uploaded or typed text instead, if base_text was sent)
         S->>F: copy to components.yaml.bak, write new text
         S-->>B: new hash + doc as saved
     end
@@ -186,8 +206,11 @@ read-check-write.
 ### Page (`ui.html`)
 
 The page has one state object: the document, its hash, the dirty flag,
-the last review result and the guided-review session. A small `h()`
-helper builds the DOM. The four tabs render from that state:
+the last review result, the guided-review session, the SBOM/CBOM last
+generated, and, after an upload or a YAML-tab edit, the YAML text the
+document came from (`baseText`), which is sent with save and download
+so comments are kept. A small `h()` helper builds the DOM. The tabs and
+header render from that state:
 
 - **Components**: a tree built from the document (sections are found
   the same way as in `sections.py`), and a generic editor for objects,
@@ -198,14 +221,44 @@ helper builds the DOM. The four tabs render from that state:
 - **Guided review**: a queue of component names held in browser
   memory. Completing a component appends a history entry to the
   document.
-- **Report buttons**: `POST /api/report` with the current document. The
-  PDF is downloaded through a blob URL, and the HTML preview opens in a
-  new tab.
+- **Report buttons**: the *Report details* dialog (prepared-by name,
+  logo upload through `POST /api/logo`), then `POST /api/report` with
+  the current document. The PDF is downloaded through a blob URL, and
+  the HTML preview opens in a new tab.
 - **SBOM / CBOM**: the result of `POST /api/generate`, or a local
-  `.cdx.json` file read in the browser.
+  `.cdx.json` file read in the browser. `bomTree()` rebuilds the
+  hierarchy from `metadata.component`, nested `components` and
+  `dependencies` (`dependsOn` for containment and crypto use, `provides`
+  for crypto provision); **List** shows the flat array.
+- **YAML**: the text from `POST /api/yaml`, in CodeMirror (loaded on
+  first use from `/static/yaml-editor.js`) or, if that fails, a plain
+  text box; both sit behind the same small get/set/error interface.
+  **Apply** sends the text to `POST /api/upload` and, if it parses,
+  makes it the document; a parse error's line and column are marked in
+  the editor.
+- **Header**: **Upload…** reads a file in the browser and sends its text
+  to `POST /api/upload`; **Download** posts the document to
+  `POST /api/download` (report formats go through *Report details*
+  first); **Help** and **About** are static dialogs, with the version
+  from `/api/manifest`.
 
 The reviewer's name is kept in the browser's `localStorage`. Nothing
 else is kept between visits.
+
+## Deployment
+
+Three ways to run it:
+
+- **Command line**, in CI or by hand: `review_report` and
+  `generate_sbom`, no server.
+- **Local UI**: `python -m sbom_tools.ui`, on 127.0.0.1, one user.
+- **Docker**: `Dockerfile` and `docker-compose.yml` run the UI as a
+  service. The image is `python:3.12-slim` with the PDF extras, running
+  as uid 1000 with a read-only root filesystem, `/tmp` as tmpfs, all
+  capabilities dropped and `no-new-privileges`. `/data` is a bind mount
+  holding `components.yaml`; `docker/entrypoint.sh` copies the example
+  in when it is empty. The published port and the allowed host names
+  come from `.env`. See [docker.md](docker.md).
 
 ## Tests
 
@@ -215,13 +268,18 @@ else is kept between visits.
 - every review status and check;
 - `add_months` at month ends;
 - SBOM and CBOM schema validity, the property namespace, assemblies,
-  release notes, licence expressions, and `provided_by` links and
-  warnings;
+  release notes, licence expressions, and `provided_by` / `used_by`
+  links and warnings;
 - YAML round trip: an unchanged save is byte-identical, an edit is one
   line, an added key lands before the next comment banner, comments
   survive, numeric-looking strings stay strings;
 - the CLI exit codes;
-- the report: template context, HTML escaping, PDF text, a custom
-  template, a missing logo;
+- the report: template context, HTML escaping, PDF text (prepared by,
+  generated date, page footer), a custom template, a missing logo; the
+  Markdown report's prepared-by line;
 - the UI API, against a real server on a random port: save with backup,
-  409 conflict, 415 and 403 rejections.
+  409 conflict, 415 and 403 rejections, allowed host names, upload
+  (good and bad files), every download format and the ZIP, saving an
+  uploaded file with its comments, the YAML text, logo upload
+  (backup, wrong type, bad data), the editor bundle and its 404 when
+  missing (no other paths served), and query strings on GET.

@@ -17,14 +17,17 @@ third-party ones on a regular schedule, and generate a CycloneDX 1.6
 - **SBOM / CBOM generator**: CycloneDX 1.6 JSON, validated against the
   schema. Review status goes into the SBOM as properties; the crypto
   inventory becomes the CBOM, linked to the components that provide each
-  asset.
+  asset and those that use it.
 - **PDF review report**: the review as a branded document with your
   logo, colours and classification, from an HTML template you can
-  replace. Available from the UI after a review, or from the command
-  line.
-- **Local web UI**: edit `components.yaml` without hand-editing YAML
-  (comments and layout are kept), run a guided review one component at a
-  time, download its PDF, and browse the SBOM and CBOM.
+  replace. It records who prepared it and when it was generated.
+  Available from the UI after a review, or from the command line.
+- **Web UI**: edit `components.yaml` in forms or as plain YAML
+  (comments and layout are kept either way), run a guided review one
+  component at a time, browse the SBOM and CBOM as a tree, upload a
+  `components.yaml` and download its SBOM, CBOM and review report (or
+  all of them as a ZIP), upload a report logo, with built-in help. Runs
+  on your machine or, in Docker, as a service on a trusted network.
 
 ![Review tab of the UI](docs/images/ui-review-status.jpg)
 
@@ -54,6 +57,9 @@ python -m sbom_tools.ui --manifest examples/components.yaml
 Or run the UI in Docker: `docker compose up -d --build`, then open
 port 8765. See [docs/docker.md](docs/docker.md).
 
+The UI shows the kit's version in its header and under **About**. This
+is version 1.1.0 (`sbom_tools/__init__.py`).
+
 `pip install .` also installs the commands `sbom-review-report`,
 `sbom-generate` and `sbom-ui`.
 
@@ -71,7 +77,7 @@ generated outputs are in [`examples/output/`](examples/output/).
 |---|---|
 | [User guide](docs/user-guide.md) | Installing, the `components.yaml` format, the three commands, using it in CI |
 | [Review process](docs/review-process.md) | How the periodic component review works, what is recorded, statuses and checks |
-| [UI guide](docs/ui-guide.md) | The web UI, tab by tab, with screenshots |
+| [UI guide](docs/ui-guide.md) | The web UI, tab by tab, with screenshots: editing, the YAML tab, guided review, reports, upload and download |
 | [Report templates](docs/report-templates.md) | The PDF review report: logo, branding, writing your own template |
 | [Worked example](docs/worked-example.md) | The example product's components, followed through to the review report, SBOM and CBOM |
 | [Docker](docs/docker.md) | Running the UI in a container: settings, data folder, security |
@@ -89,15 +95,20 @@ sbom_tools/
   templates/           default report template
   generate_sbom.py     SBOM + CBOM generator (command line too)
   yaml_roundtrip.py    comment-preserving YAML editing for the UI
-  ui.py, ui.html       local web UI (stdlib HTTP server, no-build page)
+  ui.py, ui.html       web UI (stdlib HTTP server, no-build page)
+  static/              YAML editor bundle (CodeMirror 6) and its licences
 examples/
   components.yaml      fictional product used throughout the docs
   releases/2.4.0.yaml  release notes for one firmware version
   logo.png             fictional logo used by the example report
   output/              SBOM, CBOM and review report (Markdown and PDF) generated from it
 components.yaml        this kit's own components, kept with its own tools
-docs/                  user guide, review process, UI guide, worked
-                       example, architecture, design
+tools/editor/          how the YAML editor bundle is built (npm + esbuild)
+Dockerfile, docker-compose.yml, docker/, .env.example
+                       container image and compose file for the UI
+docs/                  user guide, review process, UI guide, report
+                       templates, worked example, Docker, architecture,
+                       design
 tests/                 pytest suite (python -m pytest)
 ```
 
