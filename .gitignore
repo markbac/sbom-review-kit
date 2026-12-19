@@ -7,3 +7,5 @@ dist/
 /output/
 *.bak
 .pytest_cache/
+/data/
+.env

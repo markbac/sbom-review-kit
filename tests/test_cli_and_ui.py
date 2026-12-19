@@ -112,3 +112,27 @@ def test_review_report_cli_pdf(example_copy, tmp_path):
     assert review_report.main(["--manifest", str(example_copy), "--today", "2026-12-18",
                                "-o", str(tmp_path / "r.md"), "--pdf", str(out)]) == 0
     assert out.read_bytes().startswith(b"%PDF")
+
+
+def test_ui_allowed_host_names(server):
+    from sbom_tools import ui as ui_mod
+    url = server + "/api/manifest"
+    port = server.rsplit(":", 1)[1]
+
+    def status(host):
+        req = urllib.request.Request(url, headers={"Host": host})
+        try:
+            with urllib.request.urlopen(req) as r:
+                return r.status
+        except urllib.error.HTTPError as e:
+            return e.code
+
+    assert status(f"localhost:{port}") == 200
+    assert status("localhost:9999") == 200          # published port may differ (Docker)
+    assert status("sbom.example.lan:8100") == 403
+    ui_mod.ALLOWED_HOSTS.add("sbom.example.lan")
+    try:
+        assert status("sbom.example.lan:8100") == 200
+        assert status("SBOM.example.lan") == 200
+    finally:
+        ui_mod.ALLOWED_HOSTS.discard("sbom.example.lan")

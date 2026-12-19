@@ -184,15 +184,15 @@ lose someone's work. Each save also keeps the previous file as
 The UI can write a file in your repository, so it is locked down even
 though it is local:
 
-- it listens on 127.0.0.1 only;
+- it listens on 127.0.0.1 only, unless started with `--host` (as in Docker), which prints a warning that there is no login;
 - it reads and writes only the one manifest it was started with: no
   paths are accepted from requests;
 - POSTs must be `application/json`. A web form from another site can't
   send that type, and a script can't send it to another origin without
   a CORS preflight, which the server never approves;
-- the `Host` header must be `127.0.0.1:<port>` or `localhost:<port>`.
+- the `Host` header must be `127.0.0.1`, `localhost` or a name given with `--allowed-hosts`.
   This defeats DNS rebinding, where a hostile site points its own name
-  at 127.0.0.1;
+  at the server; the port is not compared, because Docker publishes it on another one;
 - the page loads no external scripts, fonts or styles.
 
 There is no login. It is a single-user local tool and must not be

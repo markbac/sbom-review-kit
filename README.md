@@ -51,6 +51,9 @@ python -m sbom_tools.generate_sbom --version 2.4.0 \
 python -m sbom_tools.ui --manifest examples/components.yaml
 ```
 
+Or run the UI in Docker: `docker compose up -d --build`, then open
+port 8765. See [docs/docker.md](docs/docker.md).
+
 `pip install .` also installs the commands `sbom-review-report`,
 `sbom-generate` and `sbom-ui`.
 
@@ -71,6 +74,7 @@ generated outputs are in [`examples/output/`](examples/output/).
 | [UI guide](docs/ui-guide.md) | The web UI, tab by tab, with screenshots |
 | [Report templates](docs/report-templates.md) | The PDF review report: logo, branding, writing your own template |
 | [Worked example](docs/worked-example.md) | The example product's components, followed through to the review report, SBOM and CBOM |
+| [Docker](docs/docker.md) | Running the UI in a container: settings, data folder, security |
 | [Architecture](docs/architecture.md) | Modules, data flow, the UI server and its API |
 | [Design](docs/design.md) | Design decisions and their reasons, limitations |
 

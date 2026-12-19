@@ -9,7 +9,9 @@ python -m sbom_tools.ui --manifest examples/components.yaml
 ```
 
 This opens `http://127.0.0.1:8765` in your browser. Options:
-`--port 8765`, `--no-browser`. Stop it with Ctrl+C. The screenshots
+`--port 8765`, `--no-browser`, and `--host` / `--allowed-hosts` to serve
+it to other machines (there is no login). To run it as a service, see
+[docker.md](docker.md). Stop it with Ctrl+C. The screenshots
 below use the example product, as at 2026-12-18.
 
 The header shows the file being edited, with two buttons:
@@ -194,7 +196,7 @@ crypto properties and the raw JSON.
 
 ## Security
 
-The server listens on 127.0.0.1 only. It reads and writes the one file
+The server listens on 127.0.0.1 only, unless you start it with `--host`. It reads and writes the one file
 it was started with, and accepts edits only as JSON requests, so another
 web page in your browser can't post changes to it. It has no login, so
 don't expose it on a network. See

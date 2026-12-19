@@ -154,7 +154,7 @@ until they are saved.
 
 Every request is checked first:
 
-- the `Host` header must be `127.0.0.1:<port>` or `localhost:<port>`,
+- the `Host` header (port ignored) must be `127.0.0.1`, `localhost` or a name given with `--allowed-hosts`,
   otherwise **403**;
 - a POST must have `Content-Type: application/json`, otherwise **415**.
 

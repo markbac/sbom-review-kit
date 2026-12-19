@@ -23,6 +23,7 @@ Opens http://127.0.0.1:8765 in the browser. Only listens on this machine.
 
 import argparse
 import json
+import os
 import shutil
 import sys
 import threading
@@ -43,6 +44,8 @@ from sbom_tools.sections import iter_sections
 HERE = Path(__file__).resolve().parent
 
 MANIFEST: Path = Path("components.yaml")
+# Host names the server answers to (the Host header without its port).
+ALLOWED_HOSTS = {"127.0.0.1", "localhost"}
 SAVE_LOCK = threading.Lock()
 
 
@@ -200,11 +203,16 @@ class Handler(BaseHTTPRequestHandler):
             self._send(500, {"error": f"{type(exc).__name__}: {exc}"})
 
     def _host_ok(self) -> bool:
-        """Only answer requests addressed to this machine by name or
-        address. A page on another site that re-points its own hostname
-        at 127.0.0.1 (DNS rebinding) sends its own name as Host."""
-        port = self.server.server_address[1]
-        if (self.headers.get("Host") or "") in (f"127.0.0.1:{port}", f"localhost:{port}"):
+        """Only answer requests addressed to a known name or address. A
+        page on another site that re-points its own hostname at this
+        server (DNS rebinding) sends its own name as Host. The port is
+        not compared: behind Docker the published port differs."""
+        host = (self.headers.get("Host") or "").strip().lower()
+        if host.startswith("["):                       # [::1]:8765
+            host = host[1:host.find("]")] if "]" in host else host
+        else:
+            host = host.rsplit(":", 1)[0]
+        if host in ALLOWED_HOSTS:
             return True
         self._send(403, {"error": "unexpected Host header"})
         return False
@@ -250,21 +258,32 @@ class Handler(BaseHTTPRequestHandler):
             self._send(404, {"error": "not found"})
 
 
-def main():
+def main(argv=None):
     global MANIFEST
+    env = os.environ.get
     parser = argparse.ArgumentParser(description="Edit components.yaml and view the SBOM/CBOM")
-    parser.add_argument("--manifest", default=str(MANIFEST),
-                        help="Path to components.yaml (default: ./components.yaml)")
-    parser.add_argument("--port", type=int, default=8765)
+    parser.add_argument("--manifest", default=env("SBOM_MANIFEST", str(MANIFEST)),
+                        help="Path to components.yaml (default: $SBOM_MANIFEST or ./components.yaml)")
+    parser.add_argument("--host", default=env("SBOM_UI_HOST", "127.0.0.1"),
+                        help="Address to listen on (default 127.0.0.1, this machine only). "
+                             "0.0.0.0 serves the network - there is no login")
+    parser.add_argument("--port", type=int, default=int(env("SBOM_UI_PORT", "8765")))
+    parser.add_argument("--allowed-hosts", default=env("SBOM_UI_ALLOWED_HOSTS", ""),
+                        help="Comma-separated host names or addresses browsers will use to reach "
+                             "the UI, besides localhost and 127.0.0.1 (e.g. sbom.example.lan,10.0.0.5)")
     parser.add_argument("--no-browser", action="store_true", help="Don't open a browser")
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     MANIFEST = Path(args.manifest).resolve()
     if not MANIFEST.is_file():
         sys.exit(f"[error] manifest not found: {MANIFEST}")
+    ALLOWED_HOSTS.update(h.strip().lower() for h in args.allowed_hosts.split(",") if h.strip())
 
-    server = ThreadingHTTPServer(("127.0.0.1", args.port), Handler)
+    server = ThreadingHTTPServer((args.host, args.port), Handler)
     url = f"http://127.0.0.1:{args.port}/"
     print(f"Editing {MANIFEST}\nOpen {url}  (Ctrl+C to stop)")
+    if args.host not in ("127.0.0.1", "localhost", "::1"):
+        print(f"[warning] listening on {args.host}: anyone who can reach this port can edit "
+              f"{MANIFEST.name} - there is no login. Answering to: {', '.join(sorted(ALLOWED_HOSTS))}")
     if not args.no_browser:
         threading.Timer(0.5, webbrowser.open, [url]).start()
     try:

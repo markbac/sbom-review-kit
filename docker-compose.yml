@@ -1,0 +1,25 @@
+# sbom-review-kit web UI. Copy .env.example to .env to change the port or
+# the host names, then:  docker compose up -d --build
+#
+# There is no login: only publish it on a network you trust.
+services:
+  sbom-review:
+    build: .
+    image: sbom-review-kit:latest
+    container_name: sbom-review
+    restart: unless-stopped
+    ports:
+      - "${SBOM_PORT:-8765}:8765"
+    environment:
+      # Names/addresses your browser uses to reach the UI (Host header
+      # check against DNS rebinding); localhost/127.0.0.1 always work.
+      SBOM_UI_ALLOWED_HOSTS: "${SBOM_ALLOWED_HOSTS:-}"
+    volumes:
+      - ./data:/data              # components.yaml, logo, templates
+    user: "${SBOM_UID:-1000}:${SBOM_GID:-1000}"
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
