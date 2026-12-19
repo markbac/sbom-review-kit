@@ -61,7 +61,7 @@
     <td style="width: 70%;" class="muted small">
       {% if report.classification %}<b>{{ report.classification }}</b> &middot; {% endif %}{{ report.footer }}
     </td>
-    <td style="width: 30%; text-align: right;" class="muted small">Page <pdf:pagenumber> of <pdf:pagecount></td>
+    <td style="width: 30%; text-align: right;" class="muted small">Generated {{ generated }} &middot; page <pdf:pagenumber> of <pdf:pagecount></td>
   </tr></table>
 </div>
 
@@ -72,7 +72,8 @@
     <p style="font-size: 12pt;">{{ product.name }}{% if product.version %} &middot; version {{ product.version }}{% endif %}</p>
     <p class="muted">
       {{ report.organisation }}<br>
-      Status as at {{ today }}{% if reviewer %} &middot; prepared by {{ reviewer }}{% endif %}<br>
+      Prepared by <b>{{ reviewer or "(not given)" }}</b> &middot; report generated {{ generated }}<br>
+      Status as at {{ today }}<br>
       {% if scope == "selected" %}{{ components|length }} component(s) covered by this review
       {% else %}All {{ components|length }} third-party component(s){% endif %}
       &middot; reviewed every {{ interval_months }} months

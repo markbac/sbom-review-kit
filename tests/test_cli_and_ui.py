@@ -214,3 +214,23 @@ def test_ui_save_uploaded_file(server, example_copy):
     text = example_copy.read_text(encoding="utf-8")
     assert "# a comment to keep" in text and 'version: "2.0"' in text
     assert "Example Smart Sensor" in example_copy.with_suffix(".yaml.bak").read_text(encoding="utf-8")
+
+
+def test_ui_yaml_text_keeps_comments(server):
+    _, m = call(server + "/api/manifest")
+    status, d = call(server + "/api/yaml", {"doc": m["doc"]})
+    assert status == 200 and "# " in d["text"] and "Example Smart Sensor" in d["text"]
+    status, d = call(server + "/api/yaml", {"doc": {"product": {"name": "X"}}, "base_text": UPLOADED})
+    assert status == 200 and "# my product" in d["text"] and 'name: "X"' in d["text"] and "libs" not in d["text"]
+
+
+def test_ui_logo_upload(server, example_copy):
+    import base64
+    png = base64.b64encode(b"\x89PNG\r\n\x1a\n" + b"\0" * 40).decode()
+    status, d = call(server + "/api/logo", {"data": png})
+    assert status == 200 and d["logo"] == "report-logo.png"
+    assert (example_copy.parent / "report-logo.png").read_bytes().startswith(b"\x89PNG")
+    call(server + "/api/logo", {"data": png})
+    assert (example_copy.parent / "report-logo.png.bak").exists()
+    assert call(server + "/api/logo", {"data": base64.b64encode(b"<svg/>").decode()})[0] == 400
+    assert call(server + "/api/logo", {"data": "not base64!"})[0] == 400

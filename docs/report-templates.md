@@ -51,7 +51,7 @@ python -m sbom_tools.review_report --html review.html
 python -m sbom_tools.review_report --pdf review.pdf --template my-report.html
 ```
 
-`--reviewer` appears as *prepared by* on the cover. `--today` sets the
+`--reviewer` appears as *prepared by* on the cover (and under the Markdown heading); the generation date and time are always shown. `--today` sets the
 date the report is as at. HTML output needs only the core requirements.
 
 ## Branding: `metadata.report`

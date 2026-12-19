@@ -118,3 +118,10 @@ def test_report_sections(manifest):
         assert heading in report
     assert "10 day(s) late" in report
     assert len(review_issue_lines(reviews)) == 6
+
+
+def test_markdown_report_stamp():
+    from sbom_tools.component_review import build_component_review_report
+    md = build_component_review_report([], 6, prepared_by="B. Reviewer", generated="2026-12-19 14:05")
+    assert md.splitlines()[2] == "*Prepared by B. Reviewer · generated 2026-12-19 14:05.*"
+    assert "Prepared by" not in build_component_review_report([], 6)

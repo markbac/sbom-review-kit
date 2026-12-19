@@ -391,6 +391,8 @@ def build_component_review_report(
     reviews: list[ComponentReview],
     interval_months: int = DEFAULT_INTERVAL_MONTHS,
     today: "dt.date | None" = None,
+    prepared_by: str = "",
+    generated: str = "",
 ) -> str:
     """Build the "Component Review" Markdown section.
 
@@ -398,15 +400,21 @@ def build_component_review_report(
         reviews: Output of load_component_reviews.
         interval_months: Review interval, for the introduction text.
         today: Date the status is judged at (default: today).
+        prepared_by: Who produced the report (shown under the heading).
+        generated: When the report was made, e.g. "2026-12-19 14:05".
 
     Returns:
         The section as Markdown, starting with a "# Component Review"
         heading.
     """
     today = today or dt.date.today()
-    lines = [
-        "# Component Review",
-        "",
+    lines = ["# Component Review", ""]
+    stamp = [f"Prepared by {prepared_by}" if prepared_by else "",
+             f"generated {generated}" if generated else ""]
+    stamp = " · ".join(s for s in stamp if s)
+    if stamp:
+        lines += [f"*{stamp[0].upper() + stamp[1:]}.*", ""]
+    lines += [
         f"Third-party components are reviewed every {interval_months} "
         "months. At each review, every upstream release published since "
         "the previous review is assessed and the decision (adopt, skip "

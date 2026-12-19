@@ -222,6 +222,39 @@ def export_yaml(doc: dict, base_text: "str | None") -> str:
     return rt.dump(rt.merge_into(base, doc))
 
 
+MAX_LOGO = 2 * 1024 * 1024
+LOGO_KINDS = {b"\x89PNG\r\n\x1a\n": ".png", b"\xff\xd8\xff": ".jpg", b"GIF87a": ".gif", b"GIF89a": ".gif"}
+
+
+def save_logo(body: dict) -> dict:
+    """Store an uploaded report logo next to the manifest, as
+    report-logo.<ext> (the previous one kept as .bak). The page then sets
+    metadata.report.logo to the returned name; Save writes that."""
+    import base64
+    import binascii
+    try:
+        data = base64.b64decode(str(body.get("data") or ""), validate=True)
+    except (binascii.Error, ValueError) as exc:
+        raise BadRequest("logo data is not valid base64") from exc
+    if not data:
+        raise BadRequest("the logo file is empty")
+    if len(data) > MAX_LOGO:
+        raise BadRequest("logo is too big (2 MB at most)")
+    ext = next((e for magic, e in LOGO_KINDS.items() if data.startswith(magic)), None)
+    if not ext:
+        raise BadRequest("the logo must be a PNG, JPEG or GIF image")
+    folder = MANIFEST.resolve().parent
+    name = "report-logo" + ext
+    target = folder / name
+    with SAVE_LOCK:
+        if target.exists():
+            shutil.copy2(target, target.with_name(target.name + ".bak"))
+        tmp = target.with_name(target.name + ".tmp")
+        tmp.write_bytes(data)
+        os.replace(tmp, target)
+    return {"logo": name, "bytes": len(data)}
+
+
 DOWNLOADS = ("yaml", "sbom", "cbom", "md", "pdf", "zip")
 
 
@@ -266,7 +299,10 @@ def download(body: dict, notes: list) -> tuple[bytes, str, str]:
                     json.dumps(g["cbom"], indent=2).encode("utf-8"), "application/json")
     if what in ("md", "zip"):
         reviews = load_component_reviews(doc, today)
-        md = build_component_review_report(reviews, review_interval_months(doc), today)
+        md = build_component_review_report(
+            reviews, review_interval_months(doc), today,
+            prepared_by=str(body.get("reviewer") or ""),
+            generated=dt.datetime.now().strftime("%Y-%m-%d %H:%M"))
         files[f"review-{stem}-{today.isoformat()}.md"] = (md.encode("utf-8"), "text/markdown")
     if what in ("pdf", "zip"):
         try:
@@ -369,6 +405,10 @@ class Handler(BaseHTTPRequestHandler):
             self._guard(lambda: save_manifest(body["doc"], body["hash"], body.get("base_text")))
         elif self.path == "/api/upload":
             self._guard(lambda: upload(body))
+        elif self.path == "/api/yaml":
+            self._guard(lambda: {"text": export_yaml(body["doc"], body.get("base_text"))})
+        elif self.path == "/api/logo":
+            self._guard(lambda: save_logo(body))
         elif self.path == "/api/review":
             self._guard(lambda: review_state(body["doc"]))
         elif self.path in ("/api/report", "/api/download"):

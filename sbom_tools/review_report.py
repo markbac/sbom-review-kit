@@ -42,7 +42,7 @@ def main(argv=None) -> int:
     parser.add_argument("--pdf", help="Also write the branded report as a PDF to this file")
     parser.add_argument("--html", help="Also write the branded report as HTML to this file")
     parser.add_argument("--template", help="Report template (default: metadata.report.template, else built in)")
-    parser.add_argument("--reviewer", default="", help="Name shown as 'prepared by' in the PDF/HTML report")
+    parser.add_argument("--reviewer", default="", help="Who prepared the report, shown in every report format")
     parser.add_argument("--strict", action="store_true",
                         help="Exit with status 1 if there are any review issues")
     args = parser.parse_args(argv)
@@ -50,7 +50,9 @@ def main(argv=None) -> int:
     manifest = yaml.safe_load(Path(args.manifest).read_text(encoding="utf-8")) or {}
     today = dt.date.fromisoformat(args.today) if args.today else dt.date.today()
     reviews = load_component_reviews(manifest, today)
-    report = build_component_review_report(reviews, review_interval_months(manifest), today)
+    report = build_component_review_report(
+        reviews, review_interval_months(manifest), today, prepared_by=args.reviewer,
+        generated=dt.datetime.now().strftime("%Y-%m-%d %H:%M"))
 
     if args.output:
         Path(args.output).write_text(report, encoding="utf-8")

@@ -40,7 +40,7 @@ def test_defaults_without_report_settings(manifest):
 def test_html_report(manifest):
     html = review_pdf.build_report(manifest, EXAMPLE, "html", today=TODAY, reviewer="B. Reviewer")
     assert "<h1>Component Review</h1>" in html
-    assert "prepared by B. Reviewer" in html
+    assert "Prepared by <b>B. Reviewer</b> &middot; report generated " in html
     assert "10 day(s) late" in html
     assert "EXAMPLE-ADVISORY-0001" in html
 
@@ -56,7 +56,7 @@ def test_pdf_report(manifest):
     assert data.startswith(b"%PDF")
     text = pdf_text(data)
     for expected in ("Component Review", "Example Smart Sensor", "ExampleNet IP Stack",
-                     "Planned upgrades", "SENS-142", "Internal", "Page 1 of"):
+                     "Planned upgrades", "SENS-142", "Internal", "page 1 of", "Generated "):
         assert expected in text
 
 

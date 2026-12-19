@@ -203,6 +203,21 @@ components that rely on it (`used_by` in the YAML). SHA-256 above is
 provided by both the TLS library and the bootloader. Click a row for its
 crypto properties and the raw JSON.
 
+## YAML tab
+
+The whole `components.yaml` as plain text, comments included, for
+changes that are quicker to type than to click (or that the form
+editor doesn't offer).
+
+- **Apply** (Ctrl+Enter) checks the text and makes it the document the
+  other tabs show. It is not written yet: **Save** (Ctrl+S, which
+  applies first) writes the file, keeping the comments as typed.
+- A mistake is reported with its line and column, and the other tabs
+  keep the last good version. Fix it or press **Revert** before leaving
+  the tab.
+- Tab inserts two spaces. Edits made in the other tabs show here the
+  next time the tab is opened.
+
 ## Upload and download
 
 The header has **Upload…**, **Download**, **Help** and **About**, and
@@ -220,7 +235,17 @@ shows the version of the kit.
   version. If the YAML names a logo or report template the server
   doesn't have (common with an uploaded file), the report is made
   without it and a note says so; in the ZIP the note is `NOTES.txt`.
-- **Help** (or F1) is a short version of this guide; **About** shows the
+- Every report (PDF, Preview, and the PDF, Markdown and ZIP downloads)
+  first asks for **Report details**: who prepared it (required, and
+  remembered in the browser) and the **logo**. **Upload logo…** takes a
+  PNG, JPEG or GIF of up to 2 MB, stores it beside `components.yaml` as
+  `report-logo.png` (the previous one kept as `.bak`) and points
+  `metadata.report.logo` at it; Save to keep that. **Remove** reports
+  without a logo. The report shows who prepared it and when it was
+  generated on the cover and in every page footer; the Markdown report
+  has the same line under its heading.
+- **Help** (or F1) is a short version of this guide, with a step-by-step
+  guide to doing a review; **About** shows the
   version and the file being edited.
 
 ## Security
