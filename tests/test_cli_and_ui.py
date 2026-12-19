@@ -242,6 +242,8 @@ def test_ui_serves_editor_bundle_or_404(server, monkeypatch, tmp_path):
     assert r.headers["Content-Type"].startswith("text/javascript")
     assert b"YamlEditor" in r.read()
     assert b"MIT" in urllib.request.urlopen(server + "/static/yaml-editor.LICENSES.txt").read()
+    with urllib.request.urlopen(server + "/static/logo.svg") as r:
+        assert r.headers["Content-Type"].startswith("image/svg+xml") and b"<svg" in r.read()
     # nothing else under /static, and no paths from the request
     for path in ("/static/ui.py", "/static/../ui.py", "/static/%2e%2e/ui.py"):
         with pytest.raises(urllib.error.HTTPError) as e:

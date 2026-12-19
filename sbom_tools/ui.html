@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Components &amp; SBOM</title>
+<link rel="icon" type="image/svg+xml" href="/static/logo.svg">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
 :root{
@@ -28,7 +29,8 @@ label{color:var(--muted);font-size:12.5px}
 code,.mono{font-family:var(--mono);font-size:12.5px}
 
 header{display:flex;align-items:center;gap:14px;padding:8px 16px;background:var(--panel);border-bottom:1px solid var(--line)}
-header h1{font-size:15px;margin:0;white-space:nowrap}
+header h1{font-size:15px;margin:0;white-space:nowrap;display:flex;align-items:center;gap:8px}
+header h1 .logo{width:24px;height:24px}
 header .path{color:var(--muted);font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
 .dirty{color:var(--warn);font-size:12.5px;white-space:nowrap}
 nav.tabs{display:flex;gap:2px;padding:0 16px;background:var(--panel);border-bottom:1px solid var(--line)}
@@ -157,7 +159,7 @@ dialog.info .df{display:flex;justify-content:flex-end;gap:8px;padding:10px 18px;
 </head>
 <body>
 <header>
-  <h1>Components &amp; SBOM</h1>
+  <h1><img class="logo" src="/static/logo.svg" alt="">Components &amp; SBOM</h1>
   <span class="ver" id="ver" title="sbom-review-kit version"></span>
   <span class="path" id="path"></span>
   <span class="dirty" id="dirty"></span>
@@ -305,7 +307,7 @@ dialog.info .df{display:flex;justify-content:flex-end;gap:8px;padding:10px 18px;
 <dialog class="info" id="aboutDlg">
   <div class="dh"><h2>About</h2><button onclick="this.closest('dialog').close()">Close</button></div>
   <div class="db">
-    <p><b>sbom-review-kit</b> <span id="aboutVer"></span></p>
+    <p style="display:flex;align-items:center;gap:10px"><img src="/static/logo.svg" alt="" style="width:40px;height:40px"><span><b>sbom-review-kit</b> <span id="aboutVer"></span></span></p>
     <p>Keeps a product's component list in YAML, tracks periodic reviews of third-party components and the decision
     taken on each upstream release, and generates CycloneDX 1.6 SBOM and CBOM documents and a review report.</p>
     <p class="small muted">File: <span id="aboutPath"></span><br>

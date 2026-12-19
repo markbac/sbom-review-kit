@@ -1,3 +1,5 @@
+<img src="sbom_tools/static/logo.svg" alt="" width="72" align="right">
+
 # sbom-review-kit
 
 Keep a product's software components in one YAML file. Review the

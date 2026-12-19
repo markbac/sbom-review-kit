@@ -54,7 +54,8 @@ HERE = Path(__file__).resolve().parent
 MANIFEST: Path = Path("components.yaml")
 # the only static files served (fixed names, so no path comes from a request)
 STATIC = {"/static/yaml-editor.js": "text/javascript",
-          "/static/yaml-editor.LICENSES.txt": "text/plain"}
+          "/static/yaml-editor.LICENSES.txt": "text/plain",
+          "/static/logo.svg": "image/svg+xml"}
 HISTORY: "History | None" = None   # set by --history
 MAX_BODY = 10 * 1024 * 1024        # largest request accepted (uploads)
 # Host names the server answers to (the Host header without its port).
