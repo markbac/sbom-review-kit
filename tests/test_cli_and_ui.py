@@ -257,3 +257,45 @@ def test_ui_serves_editor_bundle_or_404(server, monkeypatch, tmp_path):
 def test_ui_get_ignores_query_string(server):
     assert b"Components &amp; SBOM" in urllib.request.urlopen(server + "/?x=1").read()
     assert urllib.request.urlopen(server + "/static/yaml-editor.js?v=1.1.0").status == 200
+
+
+def test_ui_history_off_by_default(server, example_copy):
+    ui.HISTORY = None
+    st, d = call(server + "/api/history", {})
+    assert st == 200 and d == {"enabled": False, "entries": []}
+    st, d = call(server + "/api/manifest")
+    assert d["history"] is False
+
+
+def test_ui_history_keeps_saves_and_compare(server, example_copy, monkeypatch):
+    from sbom_tools.history import History
+    monkeypatch.setattr(ui, "HISTORY", History(example_copy.parent / ".history"))
+    st, m = call(server + "/api/manifest")
+    assert m["history"] is True
+    doc = m["doc"]
+    doc["application_firmware"]["third_party"][1]["version"] = "3.6.1"
+    st, saved = call(server + "/api/save", {"doc": doc, "hash": m["hash"], "by": "Tess"})
+    assert st == 200
+    st, h = call(server + "/api/history", {})
+    first, second = h["entries"][1], h["entries"][0]            # newest first
+    assert first["note"].startswith("as it was before") and second["by"] == "Tess"
+    st, v = call(server + "/api/history", {"id": second["id"]})
+    assert '+      version: "3.6.1"' in v["diff"]
+    st, c = call(server + "/api/compare", {"old": {"kind": "history", "id": first["id"]}, "new": {"kind": "doc", "doc": saved["doc"]}})
+    assert st == 200 and c["result"]["changed"][0]["new_version"] == "3.6.1"
+    assert "| ExampleTLS | 3.6.0 | 3.6.1 | adopt |" in c["markdown"]
+    st, err = call(server + "/api/history", {"id": "../x"})
+    assert st == 400
+    st, err = call(server + "/api/compare", {"old": {"kind": "text", "text": "{]"}, "new": {"kind": "doc", "doc": doc}})
+    assert st == 400
+
+
+def test_ui_checks_endpoints(server, monkeypatch):
+    from sbom_tools import check_upstream, check_vulns
+    monkeypatch.setattr(check_upstream, "check_component", lambda c: {"name": c["name"], "latest": "1"})
+    monkeypatch.setattr(check_vulns, "_request", lambda *a, **k: (_ for _ in ()).throw(check_vulns.VulnError("offline")))
+    st, m = call(server + "/api/manifest")
+    st, u = call(server + "/api/upstream", {"doc": m["doc"], "components": ["ExampleTLS"]})
+    assert st == 200 and u["results"] == [{"name": "ExampleTLS", "latest": "1"}]
+    st, v = call(server + "/api/vulns", {"doc": m["doc"]})
+    assert st == 200 and "Known vulnerabilities" in v["markdown"]

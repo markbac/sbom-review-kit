@@ -163,8 +163,23 @@ application_firmware:
       spdx_expression: "Apache-2.0"
       purl: "pkg:generic/example-tls@3.6.0"
       location: "lib/tls/"
+      # Where the Checks tab (python -m sbom_tools.check_upstream) looks for
+      # newer releases: github: "owner/repo" (with tag_prefix: and track: "3.6"
+      # for one release line), pypi:, npm:, or url: for a page to check by
+      # hand. A real library would also have a cpe: so known
+      # vulnerabilities can be looked up in the NVD (check_vulns).
+      upstream:
+        url: "https://example.com/tls/releases"
       review:
         latest_available: "3.7.0"
+        # Known vulnerabilities assessed for the shipped version. Written to
+        # the SBOM as CycloneDX vulnerabilities with an analysis (VEX).
+        # state: not_affected | affected | fixed | under_investigation
+        vulnerabilities:
+          - id: "EXAMPLE-ADVISORY-0003"
+            state: not_affected
+            justification: code_not_reachable
+            note: "Only the DTLS server is affected; the sensor is a TLS client."
         history:
           - held: 2026-11-12
             reviewed_by: "B. Reviewer"

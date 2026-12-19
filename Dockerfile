@@ -16,11 +16,13 @@ COPY examples ./examples
 COPY docker/entrypoint.sh /usr/local/bin/entrypoint.sh
 RUN chmod 0755 /usr/local/bin/entrypoint.sh
 
-# /data holds components.yaml (and its logo, template, .bak); the example
-# product is copied there on first start if it is empty.
+# /data holds components.yaml (and its logo, template, .bak) and, in
+# /data/.history, every saved version; the example product is copied there
+# on first start if it is empty.
 ENV SBOM_MANIFEST=/data/components.yaml \
     SBOM_UI_HOST=0.0.0.0 \
     SBOM_UI_PORT=8765 \
+    SBOM_UI_HISTORY=1 \
     PYTHONPATH=/app
 VOLUME /data
 WORKDIR /data

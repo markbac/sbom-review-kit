@@ -22,12 +22,21 @@ third-party ones on a regular schedule, and generate a CycloneDX 1.6
   logo, colours and classification, from an HTML template you can
   replace. It records who prepared it and when it was generated.
   Available from the UI after a review, or from the command line.
+- **Upstream and vulnerability checks**: look up the newest release of
+  each component (GitHub, PyPI, npm) and the known vulnerabilities in
+  the versions shipped (OSV.dev, NVD), against what the review log has
+  already assessed. Vulnerabilities you assess go into the SBOM as VEX.
+- **Release comparison**: what was added, removed or upgraded between
+  two releases (two `components.yaml` files, two SBOMs, or a git tag
+  and now), with the decision recorded for each new version.
 - **Web UI**: edit `components.yaml` in forms or as plain YAML
   (comments and layout are kept either way), run a guided review one
   component at a time, browse the SBOM and CBOM as a tree, upload a
   `components.yaml` and download its SBOM, CBOM and review report (or
-  all of them as a ZIP), upload a report logo, with built-in help. Runs
-  on your machine or, in Docker, as a service on a trusted network.
+  all of them as a ZIP), upload a report logo, run the online checks,
+  compare releases, and (in Docker, or with `--history`) see and restore
+  every saved version. Built-in help. Runs on your machine or, in
+  Docker, as a service on a trusted network.
 
 ![Review tab of the UI](docs/images/ui-review-status.jpg)
 
@@ -50,18 +59,29 @@ python -m sbom_tools.generate_sbom --version 2.4.0 \
     --manifest examples/components.yaml \
     --release-notes examples/releases/2.4.0.yaml --output output
 
+# What changed since the release tagged v2.3.0 in git
+python -m sbom_tools.compare git:v2.3.0 components.yaml
+
+# Newer upstream releases, and known vulnerabilities (needs internet access)
+python -m sbom_tools.check_upstream
+python -m sbom_tools.check_vulns -o vulnerabilities.md
+
 # Web UI on http://127.0.0.1:8765
 python -m sbom_tools.ui --manifest examples/components.yaml
 ```
+
+Everything works offline except the two online checks, which run only
+when asked and send only package names, purls or CPEs.
 
 Or run the UI in Docker: `docker compose up -d --build`, then open
 port 8765. See [docs/docker.md](docs/docker.md).
 
 The UI shows the kit's version in its header and under **About**. This
-is version 1.1.0 (`sbom_tools/__init__.py`).
+is version 1.2.0 (`sbom_tools/__init__.py`).
 
 `pip install .` also installs the commands `sbom-review-report`,
-`sbom-generate` and `sbom-ui`.
+`sbom-generate`, `sbom-compare`, `sbom-check-upstream`,
+`sbom-check-vulns` and `sbom-ui`.
 
 [`components.yaml`](components.yaml) at the root lists this kit's own
 dependencies. CI generates its SBOM, CBOM and review report on every
@@ -75,9 +95,9 @@ generated outputs are in [`examples/output/`](examples/output/).
 
 | Document | What it covers |
 |---|---|
-| [User guide](docs/user-guide.md) | Installing, the `components.yaml` format, the three commands, using it in CI |
+| [User guide](docs/user-guide.md) | Installing, the `components.yaml` format, the commands, online checks, comparing releases, using it in CI |
 | [Review process](docs/review-process.md) | How the periodic component review works, what is recorded, statuses and checks |
-| [UI guide](docs/ui-guide.md) | The web UI, tab by tab, with screenshots: editing, the YAML tab, guided review, reports, upload and download |
+| [UI guide](docs/ui-guide.md) | The web UI, tab by tab, with screenshots: editing, the YAML tab, guided review, checks, changes and saved versions, reports, upload and download |
 | [Report templates](docs/report-templates.md) | The PDF review report: logo, branding, writing your own template |
 | [Worked example](docs/worked-example.md) | The example product's components, followed through to the review report, SBOM and CBOM |
 | [Docker](docs/docker.md) | Running the UI in a container: settings, data folder, security |
@@ -94,6 +114,10 @@ sbom_tools/
   review_pdf.py        branded report: template rendering and PDF conversion
   templates/           default report template
   generate_sbom.py     SBOM + CBOM generator (command line too)
+  compare.py           what changed between two releases
+  check_upstream.py    newest upstream releases (GitHub, PyPI, npm)
+  check_vulns.py       known vulnerabilities (OSV.dev, NVD) against the review log
+  history.py           saved versions kept by the UI (--history)
   yaml_roundtrip.py    comment-preserving YAML editing for the UI
   ui.py, ui.html       web UI (stdlib HTTP server, no-build page)
   static/              YAML editor bundle (CodeMirror 6) and its licences
@@ -118,3 +142,14 @@ tests/                 pytest suite (python -m pytest)
 pip install -r requirements-dev.txt
 python -m pytest
 ```
+
+The browser tests (`tests/test_ui_browser.py`: the page in headless
+Chromium) are skipped unless Playwright is installed:
+
+```bash
+pip install -r requirements-browser.txt
+python -m playwright install chromium-headless-shell
+python -m pytest
+```
+
+No test goes on the internet: the online checks get canned replies.

@@ -1,14 +1,14 @@
 {
   "bomFormat": "CycloneDX",
   "specVersion": "1.6",
-  "serialNumber": "urn:uuid:86ecbcc6-46ff-4217-b6b8-cb262def202b",
+  "serialNumber": "urn:uuid:c76386eb-e365-4cf7-beec-d909c8e47944",
   "version": 1,
   "metadata": {
-    "timestamp": "2026-12-19T13:52:32.617070+00:00",
+    "timestamp": "2026-12-19T14:39:53.327877+00:00",
     "tools": [
       {
         "name": "sbom-review-kit",
-        "version": "1.1.0"
+        "version": "1.2.0"
       }
     ],
     "component": {
@@ -25,7 +25,7 @@
         "type": "minor",
         "title": "Example Smart Sensor 2.4.0",
         "description": "Updates the RTOS to 1.2.0 and adds a low-battery reporting mode.",
-        "timestamp": "2026-12-19T13:52:32.616870+00:00",
+        "timestamp": "2026-12-19T14:39:53.327674+00:00",
         "tags": [
           "rtos",
           "power"
@@ -531,6 +531,22 @@
       "dependsOn": [
         "radio-firmware-example-lte-m-module-firmware"
       ]
+    }
+  ],
+  "vulnerabilities": [
+    {
+      "bom-ref": "vuln-example-advisory-0003",
+      "id": "EXAMPLE-ADVISORY-0003",
+      "affects": [
+        {
+          "ref": "application-firmware-third-party-exampletls"
+        }
+      ],
+      "analysis": {
+        "state": "not_affected",
+        "justification": "code_not_reachable",
+        "detail": "Only the DTLS server is affected; the sensor is a TLS client."
+      }
     }
   ]
 }

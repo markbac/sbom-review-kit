@@ -41,6 +41,9 @@ from cyclonedx.validation.json import JsonStrictValidator
 from sbom_tools import component_review as cr
 from sbom_tools import generate_sbom as gs
 from sbom_tools import __version__, review_pdf
+from sbom_tools import check_upstream, check_vulns
+from sbom_tools import compare as cmp
+from sbom_tools.history import History
 from sbom_tools.component_review import build_component_review_report, load_component_reviews
 from sbom_tools.sections import review_interval_months
 from sbom_tools import yaml_roundtrip as rt
@@ -52,6 +55,7 @@ MANIFEST: Path = Path("components.yaml")
 # the only static files served (fixed names, so no path comes from a request)
 STATIC = {"/static/yaml-editor.js": "text/javascript",
           "/static/yaml-editor.LICENSES.txt": "text/plain"}
+HISTORY: "History | None" = None   # set by --history
 MAX_BODY = 10 * 1024 * 1024        # largest request accepted (uploads)
 # Host names the server answers to (the Host header without its port).
 ALLOWED_HOSTS = {"127.0.0.1", "localhost"}
@@ -66,6 +70,7 @@ def read_manifest() -> dict:
         "doc": rt.to_plain(doc),
         "review_sections": review_sections(doc),
         "version": __version__,
+        "history": HISTORY is not None,
     }
 
 
@@ -83,7 +88,7 @@ def review_sections(doc) -> list[str]:
     return [section.path for section, _ in iter_sections(doc) if not section.first_party]
 
 
-def save_manifest(new_doc: dict, base_hash: str, base_text: "str | None" = None) -> dict:
+def save_manifest(new_doc: dict, base_hash: str, base_text: "str | None" = None, by: str = "") -> dict:
     """Write the edited document. Normally it is merged into the file on
     disk; after an upload (base_text) it is merged into the uploaded text
     instead, so the uploaded file's comments and layout are kept."""
@@ -98,8 +103,12 @@ def save_manifest(new_doc: dict, base_hash: str, base_text: "str | None" = None)
                 "or copy your changes somewhere first."
             )
         new_text = rt.dump(rt.merge_into(doc, new_doc))
+        if HISTORY is not None and not HISTORY.entries():
+            HISTORY.record(text, rt.file_hash(text), note="as it was before the first recorded save")
         shutil.copyfile(MANIFEST, MANIFEST.with_suffix(MANIFEST.suffix + ".bak"))
         MANIFEST.write_text(new_text, encoding="utf-8")
+        if HISTORY is not None:
+            HISTORY.record(new_text, rt.file_hash(new_text), by=by)
         saved = rt.make_yaml().load(new_text)
         return {"hash": rt.file_hash(new_text), "doc": rt.to_plain(saved),
                 "review_sections": review_sections(saved)}
@@ -237,6 +246,51 @@ def export_yaml(doc: dict, base_text: "str | None") -> str:
     disk, so comments and layout are kept."""
     base = parse_upload(base_text)[0] if base_text is not None else rt.load(MANIFEST)[0]
     return rt.dump(rt.merge_into(base, doc))
+
+
+def _side(spec: dict, cbom: bool):
+    """One side of a comparison: {kind: 'doc', doc} | {kind: 'text', text}
+    (a .cdx.json or a components.yaml) | {kind: 'history', id}."""
+    kind = (spec or {}).get("kind")
+    try:
+        if kind == "doc":
+            return cmp.bom_from_manifest(spec["doc"], cbom)
+        if kind == "text":
+            return cmp.bom_from_text(str(spec.get("text") or ""), cbom, spec.get("label") or "file")
+        if kind == "history":
+            if HISTORY is None:
+                raise BadRequest("history is not enabled")
+            return cmp.bom_from_text(HISTORY.text(str(spec.get("id"))), cbom, "history")
+    except cmp.CompareError as exc:
+        raise BadRequest(str(exc)) from exc
+    except KeyError as exc:
+        raise BadRequest("no such saved version") from exc
+    raise BadRequest("each side needs kind doc, text or history")
+
+
+def compare_api(body: dict) -> dict:
+    cbom = bool(body.get("cbom"))
+    old, new = body.get("old") or {}, body.get("new") or {}
+    result = cmp.compare_boms(_side(old, cbom), _side(new, cbom),
+                              old.get("label") or "before", new.get("label") or "after")
+    return {"result": result, "markdown": cmp.compare_markdown(result)}
+
+
+def vulns_api(body: dict) -> dict:
+    results = check_vulns.check_manifest(body["doc"], body.get("components") or None,
+                                         nvd=not body.get("no_nvd"))
+    return {"results": results, "markdown": check_vulns.vulns_markdown(results)}
+
+
+def history_api(body: dict) -> dict:
+    if HISTORY is None:
+        return {"enabled": False, "entries": []}
+    if body.get("id"):
+        try:
+            return HISTORY.version(str(body["id"]))
+        except KeyError as exc:
+            raise BadRequest("no such saved version") from exc
+    return {"enabled": True, "entries": list(reversed(HISTORY.entries()))}
 
 
 MAX_LOGO = 2 * 1024 * 1024
@@ -430,9 +484,17 @@ class Handler(BaseHTTPRequestHandler):
             self._send(400, {"error": str(exc)})
             return
         if self.path == "/api/save":
-            self._guard(lambda: save_manifest(body["doc"], body["hash"], body.get("base_text")))
+            self._guard(lambda: save_manifest(body["doc"], body["hash"], body.get("base_text"), str(body.get("by") or "")))
         elif self.path == "/api/upload":
             self._guard(lambda: upload(body))
+        elif self.path == "/api/compare":
+            self._guard(lambda: compare_api(body))
+        elif self.path == "/api/upstream":
+            self._guard(lambda: {"results": check_upstream.check_manifest(body["doc"], body.get("components") or None)})
+        elif self.path == "/api/vulns":
+            self._guard(lambda: vulns_api(body))
+        elif self.path == "/api/history":
+            self._guard(lambda: history_api(body))
         elif self.path == "/api/yaml":
             self._guard(lambda: {"text": export_yaml(body["doc"], body.get("base_text"))})
         elif self.path == "/api/logo":
@@ -479,15 +541,29 @@ def main(argv=None):
                         help="Comma-separated host names or addresses browsers will use to reach "
                              "the UI, besides localhost and 127.0.0.1 (e.g. sbom.example.lan,10.0.0.5)")
     parser.add_argument("--no-browser", action="store_true", help="Don't open a browser")
+    parser.add_argument("--history", action="store_true",
+                        default=env("SBOM_UI_HISTORY", "").lower() in ("1", "true", "yes", "on"),
+                        help="Keep every saved version (in --history-dir) and show them in the UI. "
+                             "Off by default: locally, git usually keeps the history")
+    parser.add_argument("--history-dir", default=env("SBOM_UI_HISTORY_DIR", ""),
+                        help="Where to keep saved versions (default: .history beside the manifest)")
+    parser.add_argument("--history-keep", type=int, default=int(env("SBOM_UI_HISTORY_KEEP", "500")),
+                        help="How many saved versions to keep (default 500)")
     args = parser.parse_args(argv)
     MANIFEST = Path(args.manifest).resolve()
     if not MANIFEST.is_file():
         sys.exit(f"[error] manifest not found: {MANIFEST}")
     ALLOWED_HOSTS.update(h.strip().lower() for h in args.allowed_hosts.split(",") if h.strip())
+    global HISTORY
+    if args.history:
+        HISTORY = History(Path(args.history_dir) if args.history_dir else MANIFEST.parent / ".history",
+                          keep=max(args.history_keep, 1))
 
     server = ThreadingHTTPServer((args.host, args.port), Handler)
     url = f"http://127.0.0.1:{args.port}/"
     print(f"Editing {MANIFEST}\nOpen {url}  (Ctrl+C to stop)")
+    if HISTORY is not None:
+        print(f"Keeping saved versions in {HISTORY.folder}")
     if args.host not in ("127.0.0.1", "localhost", "::1"):
         print(f"[warning] listening on {args.host}: anyone who can reach this port can edit "
               f"{MANIFEST.name} - there is no login. Answering to: {', '.join(sorted(ALLOWED_HOSTS))}")

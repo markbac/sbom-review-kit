@@ -1,0 +1,5 @@
+# Browser tests of the web page (tests/test_ui_browser.py). Also run:
+#   python -m playwright install chromium-headless-shell
+# Without these the browser tests are skipped.
+-r requirements-dev.txt
+playwright==1.66.1

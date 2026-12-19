@@ -25,7 +25,7 @@ metadata:
 
 product:
   name: "sbom-review-kit"
-  version: "1.1.0"
+  version: "1.2.0"
   type: application
   supplier: "sbom-review-kit contributors"
   description: >
@@ -212,6 +212,9 @@ runtime:
     supplier_url: "https://www.python.org/"
     license: "Python Software Foundation License"
     spdx_expression: "PSF-2.0"
+    cpe: "cpe:2.3:a:python:python:3.14.6:*:*:*:*:*:*:*"
+    upstream:
+      url: "https://www.python.org/downloads/"
     description: "Interpreter the tests were run on; 3.10 or later is supported."
 
 development:
@@ -246,6 +249,27 @@ development:
     spdx_expression: "MIT"
     purl: "pkg:npm/esbuild@0.28.2"
     description: "Bundles the YAML editor (tools/editor). Only needed to rebuild yaml-editor.js; not shipped."
+
+  - name: "Playwright"
+    version: "1.66.1"
+    type: application
+    supplier: "Microsoft"
+    supplier_url: "https://playwright.dev/python/"
+    license: "Apache-2.0"
+    spdx_expression: "Apache-2.0"
+    purl: "pkg:pypi/playwright@1.66.1"
+    description: "Drives headless Chromium for the browser tests (requirements-browser.txt). Not shipped."
+    review:
+      latest_available: "1.66.1"
+      history:
+        - held: 2026-12-19
+          outcome: "Tracking started at 1.66.1, the newest release."
+      upstream_releases:
+        - version: "1.66.1"
+          assessed: 2026-12-19
+          decision: adopt
+          adopted_in: "1.2.0"
+          rationale: "Baseline at start of review tracking."
 
 
 # =============================================================================

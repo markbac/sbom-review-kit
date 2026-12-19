@@ -39,6 +39,22 @@ Look at the supplier's releases and record the newest one in
 needs an assessment in step 2, including ones that were released and
 superseded between reviews.
 
+When the component has an `upstream` source (a GitHub repository, PyPI
+or npm package; see the [user guide](user-guide.md#online-checks)),
+the UI's **Look up** button, the **Checks** tab or
+`python -m sbom_tools.check_upstream` find the releases for you: the
+newest, every one newer than the version shipped, and which of those
+have no assessment yet. They suggest; you still read the notes and
+decide.
+
+Check for **known vulnerabilities** in the shipped version at the same
+time (`check_vulns`, or the same **Look up**). A vulnerability fixed in
+a newer release belongs in that release's `security` list, and is part
+of the reason to adopt it, or to say why skipping is safe. One that
+doesn't apply to how you use the component is recorded in
+`review.vulnerabilities` with `state: not_affected` and why; that
+record goes into the SBOM as a VEX statement.
+
 ### 2. Assess each new release
 
 Add one `upstream_releases` entry per release, oldest first:
@@ -48,7 +64,7 @@ Add one `upstream_releases` entry per release, oldest first:
 | `version`, `released` | The upstream release and its date |
 | `assessed`, `assessed_by` | When it was assessed and by whom |
 | `release_notes`, `changes` | Link to the upstream notes, and a summary of what changed |
-| `security` | Advisories or CVEs fixed in it |
+| `security` | Advisories or CVEs fixed in it. The vulnerability check counts these as handled |
 | `decision` | **adopt**, **skip** or **defer** |
 | `rationale` | **Why**: required for every decision |
 | `ticket` | For adopt, the ticket that tracks the upgrade |
@@ -139,6 +155,17 @@ The report and the UI raise an issue for each of these:
 Run `python -m sbom_tools.review_report --strict` in CI to stop a
 release while any of these are open.
 
+Two more checks need internet access, so they are separate commands:
+`check_upstream` (releases upstream that the log hasn't assessed, even
+when `latest_available` is out of date) and `check_vulns --strict`
+(known vulnerabilities in the shipped versions that the log doesn't
+cover).
+
+At release time, `python -m sbom_tools.compare git:<previous tag>
+components.yaml` lists what changed since the last release, with the
+decision behind each new version, and flags any version change with no
+decision recorded.
+
 ## Where the results go
 
 - **The review report** (`sbom_tools.review_report`) holds the full
@@ -156,9 +183,12 @@ release while any of these are open.
   reviews held, the latest available release, the shipped release's
   decision, rationale and ticket, and a `version=decision` list of every
   assessed release. The shipped release's notes link is added as a
-  `release-notes` external reference.
+  `release-notes` external reference. Assessed vulnerabilities
+  (`review.vulnerabilities`) are written as CycloneDX `vulnerabilities`
+  with their analysis (VEX).
 - **`components.yaml`** itself, kept in version control, so every review
-  is a commit.
+  is a commit. When the UI runs as a shared service (Docker), it also
+  keeps every saved version, with who saved it, on its **Changes** tab.
 
 ## Roles and good practice
 

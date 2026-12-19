@@ -9,8 +9,9 @@ python -m sbom_tools.ui --manifest examples/components.yaml
 ```
 
 This opens `http://127.0.0.1:8765` in your browser. Options:
-`--port 8765`, `--no-browser`, and `--host` / `--allowed-hosts` to serve
-it to other machines (there is no login). To run it as a service, see
+`--port 8765`, `--no-browser`, `--history` to keep every saved version
+(see [Changes tab](#changes-tab)), and `--host` / `--allowed-hosts` to
+serve it to other machines (there is no login). To run it as a service, see
 [docker.md](docker.md). Stop it with Ctrl+C. The screenshots
 below use the example product, as at 2026-12-18.
 
@@ -23,7 +24,8 @@ these buttons:
 - **Reload** throws away unsaved edits and re-reads the file.
 - **Save** (or **Ctrl+S**) writes your edits to the file.
 
-There are five tabs: Components, Review, SBOM, CBOM and YAML.
+There are seven tabs: Components, Review, SBOM, CBOM, YAML, Checks and
+Changes.
 
 The UI saves nothing until you press Save. While there are unsaved
 edits the header shows *Unsaved changes*, and the browser warns before
@@ -124,6 +126,16 @@ The component card shows what ships and its current status and issues.
    published. Previously assessed releases are listed underneath for
    context. In the screenshot, entering 2.2.0 for ExampleNet IP Stack
    and assessing it cleared the *2.2.0 has not been assessed* issue.
+
+   **Look up upstream releases and known vulnerabilities** does the
+   looking for a component with an upstream source (see
+   [Checks tab](#checks-tab)). It shows the newest release with a button
+   to record it, every release newer than the one shipped (each linked
+   to its notes) with **+ Assess the N not yet assessed**, which adds an
+   assessment for each with its release date and notes link filled in,
+   and any known vulnerabilities in the shipped version.
+
+   ![Look up in a guided review](images/ui-lookup.jpg)
 2. **Assess new releases.** Press **+ Assess a release** for each new
    release, then fill in the decision and rationale. The assessed date
    and assessor are filled in for you.
@@ -241,6 +253,65 @@ text box with the same Apply, Revert and Save.
 - Tab indents by two spaces (Shift+Tab outdents). Edits made in the
   other tabs show here the next time the tab is opened.
 
+## Checks tab
+
+Looks up, for every third-party component, the newest upstream release
+and the known vulnerabilities in the version shipped, and compares them
+with the review log. Nothing is looked up until you press a button, and
+nothing in the file changes until you press a button under a result.
+
+![Checks tab](images/ui-checks.jpg)
+
+- **Check upstream releases** fills *Newest upstream* and *Not yet
+  assessed* (releases newer than the shipped one with no assessment).
+  A component is looked up by its `upstream` key (`github`, `pypi`,
+  `npm`), or a `pkg:pypi`, `pkg:npm` or `pkg:github` purl. One with only
+  `upstream: {url: …}` shows a link to check by hand; one with neither
+  shows *no source*.
+- **Check known vulnerabilities** asks OSV.dev about package purls and
+  the NVD about CPEs. *Vulnerabilities* shows how many are known and
+  how many the review log doesn't cover yet. **Skip CPE lookups** saves
+  time: without an API key the NVD answers about one component every
+  six seconds.
+- Click a row for the details: buttons to record the newest release as
+  *latest available* and to add the unassessed releases to the review
+  log, and each vulnerability with its severity, the release that fixes
+  it and its summary. **Record** a vulnerability as *not affected* (say
+  why), *affected*, *fixed* or *under investigation*; it is kept in the
+  component's `review.vulnerabilities` and written to the SBOM as VEX.
+- **Download vulnerability report** saves the results as Markdown.
+- **Review** starts a guided review of that component.
+
+The server makes the requests, so it needs internet access; the page
+itself still loads nothing from other sites. Only the upstream name,
+purl or CPE is sent. Without internet access each row says *no
+connection* and everything else works as before.
+
+## Changes tab
+
+![Changes tab](images/ui-changes.jpg)
+
+**Compare two releases** shows what was added, removed or changed
+between two versions of the component list: version changes with the
+decision, ticket and reason recorded for the new version (*not recorded*
+in red when a third-party upgrade has none), then additions, removals
+and other changes (licence, supplier, purl, CPE). Each side can be this
+file (with unsaved edits), a saved version, or a file from your
+computer: a `components.yaml` or an SBOM (`.cdx.json`) from an earlier
+release. Tick **Crypto assets (CBOM)** to compare the CBOMs instead;
+crypto properties are compared field by field. **Download as Markdown**
+saves the comparison.
+
+**Saved versions** lists every save, newest first, with when, who (the
+name entered for reviews and reports) and how many lines changed, when
+the server keeps them (started with `--history`; the Docker image does).
+**Changes** shows what that save changed, as a diff; **View** shows the
+whole file as saved; **Restore…** opens it as unsaved edits, so you can
+look and then **Save** to make it current, or **Reload** to go back.
+The first save also keeps the file as it was before. Without
+`--history` this card explains how to turn it on; when the file is in
+git, git keeps its history anyway.
+
 ## Upload and download
 
 The header has **Upload…**, **Download**, **Help** and **About**, and
@@ -275,8 +346,11 @@ shows the version of the kit.
 
 The server listens on 127.0.0.1 only, unless you start it with
 `--host` (as the Docker image does). It writes only the file it was
-started with, its backup and an uploaded report logo, and accepts edits
+started with, its backup, an uploaded report logo and (with
+`--history`) its saved versions, and accepts edits
 only as JSON requests, so another web page in your browser can't post
 changes to it. It has no login: when it is served to other machines,
 anyone who can reach it can change the file, so keep it on a trusted
-network. See [design.md](design.md#web-ui-security).
+network. The only requests it makes to other sites are the online
+checks, when someone presses their buttons. See
+[design.md](design.md#web-ui-security).

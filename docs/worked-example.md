@@ -258,6 +258,26 @@ show as a tree:
                 "bootloader-third-party-exampleboot"] }
 ```
 
+ExampleTLS records one vulnerability as assessed and not applicable
+(`review.vulnerabilities`), so the SBOM carries a VEX statement for it.
+A scanner reading the SBOM sees that the finding was looked at and why
+it doesn't apply:
+
+```json
+"vulnerabilities": [
+  {
+    "bom-ref": "vuln-example-advisory-0003",
+    "id": "EXAMPLE-ADVISORY-0003",
+    "affects": [ { "ref": "application-firmware-third-party-exampletls" } ],
+    "analysis": {
+      "state": "not_affected",
+      "justification": "code_not_reachable",
+      "detail": "Only the DTLS server is affected; the sensor is a TLS client."
+    }
+  }
+]
+```
+
 ## The CBOM
 
 [`cbom-2.4.0.cdx.json`](../examples/output/cbom-2.4.0.cdx.json) lists
@@ -330,6 +350,30 @@ signature:
 That link lets the two documents be read together. If the review of
 ExampleTLS adopts a release with a crypto fix, the CBOM shows which
 algorithms and protocols that component provides.
+
+## What changed between releases
+
+Say firmware 2.5.0 takes ExampleTLS 3.6.1 (adopted, ticket SENS-142)
+and ExampleNet IP Stack 2.2.0, but nobody assessed 2.2.0. With 2.4.0
+tagged in git:
+
+```bash
+python -m sbom_tools.compare git:v2.4.0:examples/components.yaml examples/components.yaml
+```
+
+```markdown
+## Version changes
+
+| Component | From | To | Decision | Ticket | Reason |
+|---|---|---|---|---|---|
+| ExampleNet IP Stack | 2.1.0 | 2.2.0 | not recorded | - | - |
+| ExampleTLS | 3.6.0 | 3.6.1 | adopt | SENS-142 | We validate server certificate chains on every connection. |
+
+> **No review decision recorded for the new version of:** ExampleNet IP Stack.
+```
+
+The UI's **Changes** tab shows the same, and can compare against a
+saved version or an SBOM from an earlier release.
 
 ## Seeing it in the UI
 

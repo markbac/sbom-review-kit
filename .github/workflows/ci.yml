@@ -26,3 +26,16 @@ jobs:
         with:
           name: sbom-and-review
           path: output/
+
+  # The web page in headless Chromium: script errors, layout overflow, the
+  # YAML editor and its fallback, edit/save, checks, saved versions.
+  browser:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.14"
+      - run: pip install -r requirements-browser.txt
+      - run: python -m playwright install --with-deps chromium-headless-shell
+      - run: python -m pytest tests/test_ui_browser.py -v

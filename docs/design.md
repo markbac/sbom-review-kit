@@ -228,6 +228,75 @@ to save if the file changed since: someone else edited it, or a
 lose someone's work. Each save also keeps the previous file as
 `components.yaml.bak`.
 
+### Saved versions: off locally, on in Docker
+
+Where `components.yaml` lives in git, git is the history: every review
+is a commit, with its author and message. Writing copies of the file
+into the repository folder as well would be clutter at best, and a
+second history to reconcile at worst, so the local UI keeps only the
+`.bak` unless started with `--history`.
+
+As a shared service there is no git, and one `.bak` is lost after two
+saves. So the Docker image turns history on: every save is kept as a
+full copy in `/data/.history` with a line in `history.jsonl` (time,
+who, hash, lines added and removed). Full copies rather than diffs:
+the file is small, any version can be read or restored on its own, and
+a damaged entry affects one version only. *Who* is the name typed for
+reviews and reports in that browser; there is no login, so it is a
+label, not an identity. The newest 500 versions are kept.
+
+Restoring opens the old version as unsaved edits, the same as an
+upload, so it goes through the same checks and save path, and nothing
+changes until someone saves it.
+
+### Online checks suggest; people decide
+
+Looking up upstream releases and known vulnerabilities saves the
+reviewer the tedious part, but deciding stays with them: a lookup
+never writes an assessment or a decision. Its results appear next to
+the review, with buttons that do one visible thing each (record the
+latest release, add empty assessments for the new releases, record a
+triage).
+
+The checks run only when someone presses a button or runs the command,
+because the rest of the kit works offline and in CI without network
+access, and because they send data out. What they send is the minimum
+that identifies the component: the GitHub repository or package name,
+the package purl and version, or the CPE. Generic purls (usually
+internal or vendor components) are never sent, and nothing else from
+the file is. They use the standard library's `urllib` (honouring
+`HTTPS_PROXY`), so they add no dependency.
+
+Sources were chosen for coverage without accounts: GitHub releases (or
+tags), PyPI and npm for versions; OSV.dev for vulnerabilities by package
+(one batch query for all components) and the NVD by CPE, since embedded
+C libraries rarely have a package ecosystem but usually have a CPE.
+Findings from both are merged by CVE id. A finding is matched against
+what the log already records (a release's `security` list, or the
+component's triage list) so the check reports only what still needs a
+person.
+
+### Vulnerability assessments go into the SBOM as VEX
+
+A reviewer who decides a vulnerability doesn't apply has made an
+assessment worth publishing: without it, every scanner that reads the
+SBOM raises the same finding again. CycloneDX carries this as
+`vulnerabilities` with an `analysis` (VEX), which Dependency-Track and
+other tools read. The YAML uses plain words (`not_affected`, `affected`,
+`fixed`, `under_investigation`) mapped to CycloneDX's states, and only a
+`justification` from CycloneDX's list is written, so the SBOM stays
+valid.
+
+### Comparing releases through the SBOM
+
+The comparison works on SBOMs (or CBOMs), generated from each
+`components.yaml` when needed, rather than on the YAML. That way any two
+releases can be compared, including one whose YAML is lost but whose
+SBOM was published, or a vendor's SBOM, and the comparison sees the same
+names, versions and review properties a consumer sees. `git:<ref>`
+reads the file from a tag, since that is where earlier releases'
+component lists usually are.
+
 ### Web UI security
 
 The UI can write a file in your repository, so it is locked down even
@@ -235,9 +304,10 @@ when it only runs on your own machine:
 
 - it listens on 127.0.0.1 only, unless started with `--host` (as in
   Docker), which prints a warning that there is no login;
-- it writes only the manifest it was started with, its `.bak`, and the
-  report logo under a fixed name beside it: no paths are accepted from
-  requests;
+- it writes only the manifest it was started with, its `.bak`, the
+  report logo under a fixed name beside it, and (with `--history`) its
+  saved versions: no paths are accepted from requests, and saved-version
+  ids must match a fixed pattern;
 - requests are limited to 10 MB and logos to 2 MB;
 - POSTs must be `application/json`. A web form from another site can't
   send that type, and a script can't send it to another origin without
@@ -245,7 +315,9 @@ when it only runs on your own machine:
 - the `Host` header must be `127.0.0.1`, `localhost` or a name given with `--allowed-hosts`.
   This defeats DNS rebinding, where a hostile site points its own name
   at the server; the port is not compared, because Docker publishes it on another one;
-- the page loads no external scripts, fonts or styles.
+- the page loads no external scripts, fonts or styles;
+- the server makes outside requests only for the online checks, when a
+  user asks, to fixed hosts (GitHub, PyPI, npm, OSV.dev, the NVD).
 
 There is no login. Locally it is a single-user tool. Served with
 `--host` or in Docker, anyone who can reach the port can read and change
@@ -302,20 +374,22 @@ version, so an upgrade isn't hidden by the browser cache.
 
 ## Limitations
 
-- **Upstream releases are entered by hand.** The kit doesn't query
-  package registries or vulnerability databases. Many embedded
-  components have no feed to query, and the assessment needs a person.
-  `latest_available` and the release entries are recorded by the
-  reviewer.
-- **No vulnerability matching.** The `security` field records what an
-  upstream release fixes; it isn't checked against a CVE feed. Use a
-  dedicated scanner on the generated SBOM for that.
+- **Upstream lookups cover GitHub, PyPI and npm.** Vendor SDKs, RTOSes
+  and modem firmware published elsewhere still need `upstream: {url:}`
+  and a person to read the page. GitHub's tag fallback reads the 100
+  most recent tags only.
+- **Vulnerability matching is as good as the identifiers.** A wrong or
+  missing CPE means missed findings, and the NVD's CPE matching can
+  report versions that aren't affected. Findings are a list to assess,
+  not a verdict. The check has no memory between runs beyond what is
+  recorded in `components.yaml`.
 - **Transitive dependencies** are whatever you list. Nothing is
   discovered from package manifests.
 - **Single file.** One `components.yaml` per product. Several products
   sharing components each record their own reviews.
 - **The UI edits the file it was started with.** It isn't a
-  multi-user service. Concurrent edits are detected, not merged.
+  multi-user service. Concurrent edits are detected, not merged. Saved
+  versions record the name typed in the browser, not a verified user.
 - **Saving can drop blank lines** in some layouts, such as directly
   after a folded (`>`) block, when keys are added. The content is
   unaffected.

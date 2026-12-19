@@ -23,7 +23,12 @@ flowchart TB
         RP[review_pdf.py<br/>template + PDF]
         UI[ui.py<br/>local HTTP server]
         H[ui.html<br/>single-page UI]
+        C[compare.py<br/>release comparison]
+        CU[check_upstream.py<br/>newer releases]
+        CV[check_vulns.py<br/>known vulnerabilities]
+        HI[history.py<br/>saved versions]
     end
+    NET{{GitHub / PyPI / npm<br/>OSV.dev / NVD}}
 
     Y --> S
     S --> CR
@@ -41,6 +46,13 @@ flowchart TB
     H <-->|JSON over HTTP| UI
     UI --> LG[(report-logo.*)]
     LG --> RP
+    C --> G
+    UI --> C
+    UI --> CU
+    UI --> CV
+    CU -.->|only when asked| NET
+    CV -.->|only when asked| NET
+    UI --> HI --> HD[(.history/)]
 ```
 
 ## Modules
@@ -54,7 +66,11 @@ flowchart TB
 | `templates/review_report.html` | Default report template | – |
 | `generate_sbom.py` | Build the CycloneDX SBOM (components, assemblies, review properties, release notes) and CBOM (crypto assets, `provides` links for `provided_by`, `dependsOn` links for `used_by`); validate; command line | `sections`, PyYAML, cyclonedx-python-lib |
 | `yaml_roundtrip.py` | Load YAML keeping comments, merge an edited plain document into it, dump; file hash | ruamel.yaml |
-| `ui.py` | HTTP server: serves `ui.html` and a JSON API (edit, review, generate, upload, download, reports, logo); calls the other modules | all of the above |
+| `compare.py` | Differences between two SBOMs/CBOMs (from `components.yaml`, `.cdx.json` or `git:<ref>`): added, removed, changed fields, and the decision recorded for each new version; Markdown report; command line | `generate_sbom` |
+| `check_upstream.py` | Newest upstream releases from GitHub, PyPI or npm (`upstream` key or package purl), newer than shipped and not yet assessed; version ordering; `--write` sets `latest_available`; command line | `sections`, `yaml_roundtrip`, urllib |
+| `check_vulns.py` | Known vulnerabilities from OSV.dev (package purls, batch query) and the NVD (CPE), merged by CVE id and matched against the review log (`security`, `review.vulnerabilities`); Markdown report; command line | `check_upstream`, urllib |
+| `history.py` | Saved versions for the UI: a copy of each save plus `history.jsonl` (time, who, hash, lines changed); diff between versions; pruning | – |
+| `ui.py` | HTTP server: serves `ui.html` and a JSON API (edit, review, generate, upload, download, reports, logo, compare, checks, history); calls the other modules | all of the above |
 | `ui.html` | The whole UI: HTML, CSS and vanilla JavaScript in one file, no build step, no external resources | `static/yaml-editor.js` (optional) |
 | `static/yaml-editor.js` | CodeMirror 6 with YAML support, bundled by `tools/editor/` (esbuild) into one file exposing `YamlEditor.create()`; licences in `yaml-editor.LICENSES.txt` | – |
 | `__init__.py` | `__version__`, shown in the UI and written as the tool version in every SBOM/CBOM | – |
@@ -155,7 +171,7 @@ are saved.
 | Method and path | Request | Response |
 |---|---|---|
 | `GET /` | – | `ui.html` |
-| `GET /api/manifest` | – | `{path, hash, doc, review_sections, version}` |
+| `GET /api/manifest` | – | `{path, hash, doc, review_sections, version, history}` (`history`: whether saved versions are kept) |
 | `GET /static/yaml-editor.js`, `/static/yaml-editor.LICENSES.txt` | – | the editor bundle and its licences (only these two names are served); **404** if not installed. A query string (`?v=<version>`) is ignored |
 | `POST /api/review` | `{doc}` | `{components: [status, issues, history, releases …]}` |
 | `POST /api/generate` | `{doc, version, nested}` | `{sbom, sbom_errors, cbom, cbom_errors, warnings}` |
@@ -164,7 +180,11 @@ are saved.
 | `POST /api/report` | `{doc, format: pdf\|html, components?, reviewer}` | the report as `application/pdf` or `text/html` |
 | `POST /api/download` | `{doc, what: yaml\|sbom\|cbom\|md\|pdf\|zip, base_text?, filename?, reviewer?, version?}` | the file, with `Content-Disposition` naming it; **400** if the SBOM or CBOM would be invalid |
 | `POST /api/logo` | `{data}` (base64) | `{logo, bytes}`: stored as `report-logo.png/.jpg/.gif` beside the manifest, previous one kept as `.bak`; **400** unless PNG, JPEG or GIF of 2 MB at most |
-| `POST /api/save` | `{doc, hash, base_text?}` | `{hash, doc, review_sections}`, or **409** if the file changed on disk |
+| `POST /api/save` | `{doc, hash, base_text?, by?}` | `{hash, doc, review_sections}`, or **409** if the file changed on disk. With `--history`, the saved text is kept as a version, with `by` (the reviewer name in the browser) |
+| `POST /api/compare` | `{old, new, cbom?}`, each side `{kind: doc, doc}`, `{kind: text, text}` (a components.yaml or .cdx.json) or `{kind: history, id}` | `{result, markdown}`; **400** for a side that can't be read |
+| `POST /api/upstream` | `{doc, components?}` | `{results}`: per component the newest release, newer releases and those not assessed, or an error. Makes requests to GitHub, PyPI or npm |
+| `POST /api/vulns` | `{doc, components?, no_nvd?}` | `{results, markdown}`: per component the findings and how the review log covers each. Makes requests to OSV.dev and the NVD |
+| `POST /api/history` | `{}` or `{id}` | `{enabled, entries}` (newest first), or one version's `{entry, text, diff}`; ids are checked against a fixed pattern |
 
 Report and download responses carry an `X-Notes` header: a JSON list of
 things left out (a logo or template not found on the server) or
@@ -196,9 +216,16 @@ sequenceDiagram
     else unchanged
         S->>S: merge edited doc into the commented YAML tree<br/>(the uploaded or typed text instead, if base_text was sent)
         S->>F: copy to components.yaml.bak, write new text
+        opt --history
+            S->>F: copy the new text to .history/, append to history.jsonl
+        end
         S-->>B: new hash + doc as saved
     end
 ```
+
+With `--history`, the first save also keeps the file as it was before,
+so the change it made can be seen. A save identical to the last kept
+version is not kept twice.
 
 The save is serialised with a lock, so two tabs can't interleave a
 read-check-write.
@@ -236,6 +263,16 @@ header render from that state:
   **Apply** sends the text to `POST /api/upload` and, if it parses,
   makes it the document; a parse error's line and column are marked in
   the editor.
+- **Checks**: `POST /api/upstream` and `/api/vulns` results, kept by
+  component name, shown in a table and in the guided review's **Look
+  up** box. "Not yet assessed" is worked out in the page from the
+  current edits, so it updates as releases are added. The buttons edit
+  the document (`latest_available`, new `upstream_releases` entries,
+  `review.vulnerabilities`) like any other edit.
+- **Changes**: `POST /api/compare` with each side chosen from this
+  document, a file read in the browser, or a saved version; and the
+  saved-versions list from `POST /api/history`. **Restore** loads an old
+  version's text through `POST /api/upload`, the same as an upload.
 - **Header**: **Upload…** reads a file in the browser and sends its text
   to `POST /api/upload`; **Download** posts the document to
   `POST /api/download` (report formats go through *Report details*
@@ -252,12 +289,15 @@ Three ways to run it:
 - **Command line**, in CI or by hand: `review_report` and
   `generate_sbom`, no server.
 - **Local UI**: `python -m sbom_tools.ui`, on 127.0.0.1, one user.
+  Saved versions are off by default (`--history` turns them on);
+  `components.yaml` is expected to be in git.
 - **Docker**: `Dockerfile` and `docker-compose.yml` run the UI as a
   service. The image is `python:3.12-slim` with the PDF extras, running
   as uid 1000 with a read-only root filesystem, `/tmp` as tmpfs, all
   capabilities dropped and `no-new-privileges`. `/data` is a bind mount
-  holding `components.yaml`; `docker/entrypoint.sh` copies the example
-  in when it is empty. The published port and the allowed host names
+  holding `components.yaml` and, with `SBOM_UI_HISTORY=1` (set in the
+  image), its saved versions in `/data/.history`;
+  `docker/entrypoint.sh` copies the example in when it is empty. The published port and the allowed host names
   come from `.env`. See [docker.md](docker.md).
 
 ## Tests
@@ -282,4 +322,17 @@ Three ways to run it:
   (good and bad files), every download format and the ZIP, saving an
   uploaded file with its comments, the YAML text, logo upload
   (backup, wrong type, bad data), the editor bundle and its 404 when
-  missing (no other paths served), and query strings on GET.
+  missing (no other paths served), and query strings on GET; saved
+  versions, compare and the checks endpoints;
+- release comparison (versions, licences, decisions, CBOM fields, JSON
+  and `git:` sides, `--fail-on-change`), version ordering, upstream
+  releases (newer, not assessed, release lines, errors, `--write`
+  keeping comments), vulnerability matching (OSV and NVD merged by CVE,
+  handled by `security` or triage, offline), VEX output and saved
+  versions (diffs, pruning, ids). The network is replaced with canned
+  replies;
+- the page in headless Chromium (`test_ui_browser.py`, skipped without
+  Playwright; its own CI job): no script errors on any tab, no tab
+  wider than the window, the YAML editor (error marked, edit and save)
+  and its fallback, the guided-review lookup and triage, and saving,
+  comparing and restoring versions.

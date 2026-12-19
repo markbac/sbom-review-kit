@@ -289,6 +289,10 @@ def build_component(c: dict, firmware_version: str) -> dict:
         properties.append({'name': f'{NS}:location', 'value': str(c['location'])})
     if c.get('cve_checked'):
         properties.append({'name': f'{NS}:cve_checked', 'value': str(c['cve_checked'])})
+    up = c.get('upstream') if isinstance(c.get('upstream'), dict) else {}
+    if up.get('github'):
+        entry.setdefault('externalReferences', []).append(
+            {'type': 'vcs', 'url': f"https://github.com/{str(up['github']).strip()}"})
     review_props, release_notes_url = review_properties(c, str(entry['version']).strip())
     properties += review_props
     entry['properties'] = properties
@@ -489,8 +493,58 @@ def build_cyclonedx(manifest: dict, version: str, release_notes: dict | None) ->
     top, deps, root_refs = build_tree(manifest, all_components, version, nested=args_nested)
     bom['components'] = top
     bom['dependencies'] = ([{'ref': 'product', 'dependsOn': root_refs}] if root_refs else []) + deps
+    vex = vulnerability_entries(all_components)
+    if vex:
+        bom['vulnerabilities'] = vex
 
     return bom
+
+
+# review.vulnerabilities state -> CycloneDX analysis state
+VEX_STATES = {'not_affected': 'not_affected', 'affected': 'exploitable',
+              'fixed': 'resolved', 'under_investigation': 'in_triage'}
+
+VEX_JUSTIFICATIONS = ('code_not_present', 'code_not_reachable', 'requires_configuration',
+                      'requires_dependency', 'requires_environment', 'protected_by_compiler',
+                      'protected_at_runtime', 'protected_at_perimeter', 'protected_by_mitigating_control')
+
+
+def vulnerability_entries(components: list[dict]) -> list[dict]:
+    """Triaged vulnerabilities (review.vulnerabilities) as CycloneDX
+    vulnerabilities with an analysis - a VEX statement for each, so
+    scanners reading the SBOM know which findings were assessed."""
+    out = {}
+    for c in components:
+        for v in (c.get('review') or {}).get('vulnerabilities') or []:
+            if not isinstance(v, dict) or not str(v.get('id') or '').strip():
+                continue
+            vid = str(v['id']).strip()
+            state = str(v.get('state') or '').strip()
+            if state and state not in VEX_STATES:
+                print(f"[warning] {c.get('name')}: vulnerability {vid} has unknown state "
+                      f"'{state}' (use {', '.join(VEX_STATES)})", file=sys.stderr)
+            entry = out.get(vid)
+            if entry is None:
+                entry = out[vid] = {'bom-ref': f'vuln-{slug(vid)}', 'id': vid, 'affects': []}
+                if vid.upper().startswith('CVE-'):
+                    entry['source'] = {'name': 'NVD', 'url': f'https://nvd.nist.gov/vuln/detail/{vid}'}
+                elif vid.upper().startswith('GHSA-'):
+                    entry['source'] = {'name': 'GitHub', 'url': f'https://github.com/advisories/{vid}'}
+                analysis = {}
+                if state in VEX_STATES:
+                    analysis['state'] = VEX_STATES[state]
+                just = str(v.get('justification') or '').strip()
+                if just in VEX_JUSTIFICATIONS:
+                    analysis['justification'] = just
+                elif just:
+                    print(f"[warning] {c.get('name')}: vulnerability {vid} justification '{just}' "
+                          f"is not one of {', '.join(VEX_JUSTIFICATIONS)} - left out", file=sys.stderr)
+                if v.get('note'):
+                    analysis['detail'] = ' '.join(str(v['note']).split())
+                if analysis:
+                    entry['analysis'] = analysis
+            entry['affects'].append({'ref': component_ref(c)})
+    return list(out.values())
 
 
 # ---------------------------------------------------------------------------

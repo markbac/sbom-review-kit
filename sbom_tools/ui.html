@@ -97,6 +97,11 @@ table.t input,table.t select,table.t textarea{padding:3px 6px}
 .toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:14px}
 .toolbar input[type=text],.toolbar input:not([type]){width:auto}
 .stats{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+.lookup{background:#f6f8fb;border:1px solid var(--line2);border-radius:8px;padding:8px 10px;margin-top:8px;font-size:13px}
+.lookup .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+#history h3{margin:16px 0 6px}
+pre.diff{background:#fbfbfc;border:1px solid var(--line2);border-radius:8px;padding:8px 10px;font-size:12px;overflow:auto;max-height:420px;margin:6px 0 0}
+pre.diff .add{color:var(--ok);background:var(--ok-bg)} pre.diff .del{color:var(--bad);background:var(--bad-bg)} pre.diff .hunk{color:var(--muted)}
 .stat{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 14px;min-width:120px}
 .stat b{display:block;font-size:20px}
 .stat span{color:var(--muted);font-size:12.5px}
@@ -193,6 +198,10 @@ dialog.info .df{display:flex;justify-content:flex-end;gap:8px;padding:10px 18px;
         search (Ctrl+F). Edit it, then <b>Apply</b> (Ctrl+Enter) to check it and use it in the other tabs, and
         <b>Save</b> to write the file. An error is marked at its line; fix it or <b>Revert</b> before leaving the
         tab. Tab indents with two spaces.</li>
+      <li><b>Checks</b>: looks up the newest upstream release of every third-party component and the known
+        vulnerabilities in the versions shipped (see <i>Online checks</i>).</li>
+      <li><b>Changes</b>: compare two releases (what was added, removed or upgraded, and the decision recorded for
+        each), and, when the server keeps them, every saved version of the file.</li>
     </ul>
 
     <h3>Doing a review</h3>
@@ -216,7 +225,9 @@ dialog.info .df{display:flex;justify-content:flex-end;gap:8px;padding:10px 18px;
       <li>Enter your name or initials and choose the scope: components due, overdue or never reviewed, or all third-party components. Your name is
         remembered in this browser and recorded with each review and decision.</li>
       <li>For each component, look at upstream: the release notes or changelog since the last review. Set
-        <b>Latest available upstream</b> to the newest release you found.</li>
+        <b>Latest available upstream</b> to the newest release you found. <b>Look up</b> does this for you when the
+        component has an upstream source (below): it shows the newest release, every release newer than the one
+        shipped, and any known vulnerabilities, with buttons to record the latest and add the releases to assess.</li>
       <li><b>Assess each release</b> newer than the one in use (<b>+ Assess a release</b>): its version, what it
         changes (<b>What changed upstream</b>, <b>Security fixes</b>, <b>Release notes URL</b>), and the <b>Decision</b>:
         <ul>
@@ -238,6 +249,22 @@ dialog.info .df{display:flex;justify-content:flex-end;gap:8px;padding:10px 18px;
     <p>To upgrade a component after deciding to adopt: change its <code>version</code> (and <code>purl</code>),
     then fill <b>Adopted in firmware</b> on that release's assessment.</p>
 
+    <h3>Online checks</h3>
+    <p>Optional, and only when you press a button: the page works without internet access.</p>
+    <ul>
+      <li><b>Newer releases</b> are looked up from the component's <code>upstream</code> key &mdash;
+        <code>github: "owner/repo"</code> (with <code>tag_prefix</code>, and <code>track: "3.6"</code> to follow one
+        release line), <code>pypi:</code> or <code>npm:</code> &mdash; or from a <code>pkg:pypi</code>,
+        <code>pkg:npm</code> or <code>pkg:github</code> purl. <code>url:</code> just links a page to check by hand.
+        Pre-releases are left out unless <code>include_prereleases: true</code>.</li>
+      <li><b>Known vulnerabilities</b> come from OSV.dev (package purls) and the NIST NVD (a <code>cpe</code>, e.g.
+        <code>cpe:2.3:a:arm:mbed_tls:3.6.0:*:*:*:*:*:*:*</code>). Embedded C libraries usually need the CPE. A finding
+        counts as handled when its id is in an assessed release's <b>Security fixes</b>, or you record it with
+        <b>Record</b>: <i>not affected</i> (say why), <i>affected</i>, <i>fixed</i> or <i>under investigation</i>.
+        These go in <code>review.vulnerabilities</code> and into the SBOM as VEX, so scanners see the assessment.</li>
+      <li>Only the upstream name, purl or CPE is sent, to GitHub, PyPI, npm, OSV.dev or the NVD.</li>
+    </ul>
+
     <h3>Reports</h3>
     <ul>
       <li>Every report asks who <b>prepared</b> it (required) and lets you upload or remove the <b>logo</b>
@@ -252,6 +279,9 @@ dialog.info .df{display:flex;justify-content:flex-end;gap:8px;padding:10px 18px;
     <ul>
       <li>Edits stay in the page until you press <b>Save</b> (or Ctrl+S). Saving keeps the file's comments and layout,
         and the previous file is kept as <code>components.yaml.bak</code>.</li>
+      <li>When the server keeps saved versions (<code>--history</code>; on in Docker), every save is listed on the
+        <b>Changes</b> tab with who saved it (the name you entered for reviews): see what each save changed, view an
+        old version, or <b>Restore</b> it (as unsaved edits). When the file is in git, git keeps its history instead.</li>
       <li>If someone else saved the file since you loaded it, Save refuses; <b>Reload</b> and make the change again.</li>
     </ul>
     <h3>Upload and download</h3>
@@ -280,7 +310,8 @@ dialog.info .df{display:flex;justify-content:flex-end;gap:8px;padding:10px 18px;
     taken on each upstream release, and generates CycloneDX 1.6 SBOM and CBOM documents and a review report.</p>
     <p class="small muted">File: <span id="aboutPath"></span><br>
     Output: CycloneDX 1.6 JSON, validated against the schema · reports by Jinja2 and xhtml2pdf<br>
-    This page loads nothing from other sites. There is no login: anyone who can open it can edit the file.</p>
+    This page loads nothing from other sites. The server looks up releases and vulnerabilities online only when you
+    press a button on the Checks tab or <b>Look up</b>. There is no login: anyone who can open it can edit the file.</p>
   </div>
 </dialog>
 <nav class="tabs" id="tabs">
@@ -289,6 +320,8 @@ dialog.info .df{display:flex;justify-content:flex-end;gap:8px;padding:10px 18px;
   <button data-tab="sbom">SBOM</button>
   <button data-tab="cbom">CBOM</button>
   <button data-tab="yaml" title="Edit components.yaml as plain text">YAML</button>
+  <button data-tab="checks" title="Newer upstream releases and known vulnerabilities">Checks</button>
+  <button data-tab="history" title="Compare releases and earlier saved versions">Changes</button>
 </nav>
 <main>
   <section class="view on" id="view-components">
@@ -301,6 +334,8 @@ dialog.info .df{display:flex;justify-content:flex-end;gap:8px;padding:10px 18px;
   <section class="view" id="view-review"><div class="page" id="review"></div></section>
   <section class="view" id="view-sbom"><div class="page" id="sbom"></div></section>
   <section class="view" id="view-cbom"><div class="page" id="cbom"></div></section>
+  <section class="view" id="view-checks"><div class="page" id="checks"></div></section>
+  <section class="view" id="view-history"><div class="page" id="history"></div></section>
   <section class="view" id="view-yaml"><div id="yaml">
     <div class="toolbar" style="margin:0">
       <button class="primary" id="yamlApply" title="Check the text and use it (Ctrl+Enter). Then Save writes the file.">Apply</button>
@@ -331,6 +366,12 @@ const S = {
   bomView: {sbom: "tree", cbom: "tree"},   // tree (hierarchy) or list
   reviewOpen: null,
   session: null,                   // guided review: {queue, i, reviewer, due, outcome}
+  historyOn: false,                // server keeps saved versions (--history)
+  upstream: {},                    // component name -> upstream lookup result
+  vulns: {},                       // component name -> vulnerability lookup result
+  checks: {upstream: "", vulns: ""},   // "busy" | error text | "done"
+  vulnReport: "",                  // Markdown of the last vulnerability check
+  compare: null,                   // {result, markdown}
 };
 // Sections whose components get periodic reviews (every component section
 // except first_party lists) - sent by the server with the document.
@@ -513,7 +554,7 @@ async function load(){
     const d = await api("GET", "/api/manifest");
     S.doc = d.doc; S.hash = d.hash; S.path = d.path; REVIEW_SECTIONS = d.review_sections || []; setDirty(false);
     S.baseText = null; S.uploadName = null; S.boms = {sbom: null, cbom: null};
-    S.version = d.version;
+    S.version = d.version; S.historyOn = !!d.history;
     if (d.version){ $("ver").textContent = "v" + d.version; $("aboutVer").textContent = "version " + d.version; }
     $("path").textContent = d.path;
     if (!S.sel || getAt(S.sel) === undefined) S.sel = firstItem();
@@ -526,11 +567,13 @@ async function save(){
   if (!S.dirty) return;
   if (S.uploadName && !confirm(`Replace ${S.path} on the server with ${S.uploadName} (and your edits)? The current file is kept as a .bak copy.`)) return;
   try{
-    const d = await api("POST", "/api/save", {doc: S.doc, hash: S.hash, base_text: S.baseText});
+    const d = await api("POST", "/api/save", {doc: S.doc, hash: S.hash, base_text: S.baseText,
+                                              by: localStorage.getItem("reviewer") || ""});
     S.hash = d.hash; S.doc = d.doc; REVIEW_SECTIONS = d.review_sections || REVIEW_SECTIONS; setDirty(false);
     S.baseText = null; S.uploadName = null; $("path").textContent = S.path;
     if (document.querySelector("#tabs button.on")?.dataset.tab === "yaml") loadYaml();
-    toast("Saved components.yaml (previous version kept as components.yaml.bak)");
+    toast(S.historyOn ? "Saved components.yaml (kept in Changes → Saved versions)"
+                      : "Saved components.yaml (previous version kept as components.yaml.bak)");
     renderTree(); renderEditor(); refreshReview();
   }catch(e){ toast(e.message, true); }
 }
@@ -1017,6 +1060,7 @@ function renderSession(){
   page.append(h("div", {class: "card"}, h("h3", {}, "1. Check upstream"),
     h("p", {class: "muted small", style: "margin-top:0"}, "Look at the supplier's releases and record the newest one available. Every release newer than the last one assessed needs an assessment below."),
     h("div", {class: "grid"}, gField("Latest available upstream", scalarInput(rv, "latest_available", {dropEmpty: true, placeholder: "e.g. 1.2.0"}))),
+    upstreamLookup(comp),
     earlier.length ? h("details", {open: earlier.length <= 4}, h("summary", {}, `Previously assessed releases (${earlier.length})`),
       h("ul", {class: "timeline"}, earlier.map(r => h("li", {}, h("b", {class: "mono"}, r.version || "?"), " ",
         h("span", {class: "badge " + (r.decision === "adopt" && !r.adopted_in ? "planned" : r.decision)}, r.decision || "no decision"),
@@ -1256,6 +1300,14 @@ function renderBom(kind){
         deps?.dependsOn?.some(r => byRef[r]?.type === "cryptographic-asset") ? [h("dt", {}, "uses crypto"), h("dd", {}, deps.dependsOn.filter(r => byRef[r]?.type === "cryptographic-asset").map(r => byRef[r]?.name || r).join(", "))] : null,
         providedBy[c["bom-ref"]] ? [h("dt", {}, "provided by"), h("dd", {}, providedBy[c["bom-ref"]])] : null,
         usedBy[c["bom-ref"]] ? [h("dt", {}, "used by"), h("dd", {}, usedBy[c["bom-ref"]])] : null),
+      (() => {
+        const vex = (cur.bom.vulnerabilities || []).filter(v => (v.affects || []).some(a => a.ref === c["bom-ref"]));
+        return vex.length ? h("div", {style: "margin-top:10px"}, h("b", {class: "small"}, "Vulnerabilities assessed (VEX)"),
+          vex.map(v => h("div", {class: "small"}, h("span", {class: "mono"}, v.id), " ",
+            h("span", {class: "badge " + (v.analysis?.state === "not_affected" || v.analysis?.state === "resolved" ? "ok" : v.analysis?.state === "exploitable" ? "bad" : "")},
+              (v.analysis?.state || "no state").replace("_", " ")),
+            v.analysis?.detail ? " " + v.analysis.detail : ""))) : null;
+      })(),
       (c.externalReferences || []).length ? h("div", {style: "margin-top:10px"}, h("b", {class: "small"}, "Links"),
         c.externalReferences.map(r => h("div", {class: "small"}, `${r.type}: `, h("a", {href: r.url, target: "_blank", rel: "noopener"}, r.url)))) : null,
       (c.properties || []).length ? h("div", {style: "margin-top:10px"}, h("b", {class: "small"}, "Properties"),
@@ -1351,6 +1403,330 @@ $("yamlText").addEventListener("keydown", e => {
 $("yamlApply").addEventListener("click", applyYamlToast);
 $("yamlRevert").addEventListener("click", () => { ySet(Y.orig ?? ""); yError(""); yamlState(); });
 
+
+// ---------------------------------------------------------------------------
+// online checks: newer upstream releases, known vulnerabilities
+// ---------------------------------------------------------------------------
+// Only a component's upstream name (GitHub repo, PyPI or npm package), or a
+// package purl / CPE, is sent - to GitHub, PyPI, npm, OSV.dev or the NVD.
+async function lookUpUpstream(names){
+  const d = await api("POST", "/api/upstream", {doc: S.doc, components: names || null});
+  for (const r of d.results) S.upstream[r.name] = r;
+  return d.results;
+}
+async function lookUpVulns(names, noNvd){
+  const d = await api("POST", "/api/vulns", {doc: S.doc, components: names || null, no_nvd: !!noNvd});
+  for (const r of d.results) S.vulns[r.name] = r;
+  if (!names) S.vulnReport = d.markdown;
+  return d.results;
+}
+// newer releases with no assessment in the (possibly edited) review log
+function notAssessed(comp, u){
+  const have = new Set((comp.review?.upstream_releases || []).map(r => String(r?.version ?? "").trim()));
+  return (u?.newer || []).map(r => r.version).filter(v => !have.has(v));
+}
+function useLatest(comp, version){
+  comp.review ||= {}; comp.review.latest_available = version; changed();
+}
+function assessNewer(comp, versions, reviewer){
+  comp.review ||= {}; comp.review.upstream_releases ||= [];
+  const have = new Set(comp.review.upstream_releases.map(r => String(r.version || "").trim()));
+  const rels = Object.fromEntries((S.upstream[comp.name]?.newer || []).map(r => [r.version, r]));
+  for (const v of versions) if (!have.has(v)){
+    const a = newAssessment(reviewer);
+    a.version = v;
+    if (rels[v]?.released) a.released = rels[v].released;
+    if (rels[v]?.url) a.release_notes = rels[v].url;
+    comp.review.upstream_releases.push(a);
+  }
+  structureChanged();
+}
+function recordTriage(comp, id, state, note){
+  comp.review ||= {}; comp.review.vulnerabilities ||= [];
+  const list = comp.review.vulnerabilities, cur = list.find(v => String(v.id).toUpperCase() === id.toUpperCase());
+  const entry = cur || {id};
+  entry.state = state; if (note) entry.note = note; else delete entry.note;
+  if (!cur) list.push(entry);
+  const f = (S.vulns[comp.name]?.findings || []).find(x => x.id === id || (x.aliases || []).includes(id));
+  if (f){ f.handled = `triaged: ${state}${note ? " - " + note : ""}`; S.vulns[comp.name].unhandled = S.vulns[comp.name].findings.filter(x => !x.handled).length; }
+  changed();
+}
+// The guided review's "Look up" box for one component.
+function upstreamLookup(comp){
+  const box = h("div", {class: "lookup"});
+  const ss = S.session, reviewer = ss?.reviewer || localStorage.getItem("reviewer") || "";
+  const draw = () => {
+    const r = S.upstream[comp.name], v = S.vulns[comp.name];
+    const kids = [h("div", {class: "row"},
+      h("button", {onclick: async e => {
+        e.target.disabled = true; e.target.textContent = "Looking up…";
+        try{ await Promise.all([lookUpUpstream([comp.name]), lookUpVulns([comp.name])]); }
+        catch(err){ toast(err.message, true); }
+        draw(); }}, r || v ? "Look up again" : "Look up upstream releases and known vulnerabilities"),
+      h("span", {class: "muted small"}, "Needs internet access; sends only the package name or CPE."))];
+    if (r){
+      if (r.error) kids.push(h("div", {class: "small", style: "margin-top:6px;color:var(--warn)"}, "Upstream: " + r.error));
+      else if (r.manual) kids.push(h("div", {class: "small", style: "margin-top:6px"}, "Check by hand: ", h("a", {href: r.manual, target: "_blank", rel: "noopener"}, r.manual)));
+      else {
+        kids.push(h("div", {class: "row", style: "margin-top:6px"},
+          h("span", {}, "Newest upstream: ", h("b", {class: "mono"}, r.latest), r.latest_released ? ` (${r.latest_released})` : "",
+            r.track ? h("span", {class: "muted small"}, ` on the ${r.track} line; newest overall ${r.latest_overall}`) : null),
+          comp.review?.latest_available === r.latest ? h("span", {class: "badge ok"}, "recorded")
+            : h("button", {onclick: () => { useLatest(comp, r.latest); rerender(); }}, `Use ${r.latest} as latest available`)));
+        if (r.newer.length) kids.push(h("div", {class: "row", style: "margin-top:4px"},
+          h("span", {}, `${r.newer.length} release(s) newer than ${r.shipped}: `,
+            ...r.newer.map((x, i) => [i ? ", " : "", h("a", {href: x.url, target: "_blank", rel: "noopener", class: "mono"}, x.version)]).flat()),
+          notAssessed(comp, r).length ? h("button", {onclick: () => assessNewer(comp, notAssessed(comp, r), reviewer)},
+            `+ Assess the ${notAssessed(comp, r).length} not yet assessed`) : h("span", {class: "badge ok"}, "all assessed")));
+        else kids.push(h("div", {class: "small muted", style: "margin-top:4px"}, `Nothing newer than ${r.shipped || "the shipped version"}.`));
+      }
+    }
+    if (v) kids.push(vulnSummary(comp, v));
+    box.replaceChildren(...kids);
+  };
+  draw();
+  return box;
+}
+function vulnSummary(comp, v){
+  if (v.error && !v.findings.length) return h("div", {class: "small", style: "margin-top:6px;color:var(--warn)"}, "Vulnerabilities: " + v.error);
+  if (!v.looked_up.length) return h("div", {class: "small muted", style: "margin-top:6px"}, "Vulnerabilities: not looked up - add a cpe, or a pkg:pypi/npm/… purl, to check this component.");
+  if (!v.findings.length) return h("div", {class: "small", style: "margin-top:6px"}, h("span", {class: "badge ok"}, "No known vulnerabilities"), " ",
+    h("span", {class: "muted small"}, `in ${v.version} (${v.looked_up.join("; ")})`));
+  return h("div", {style: "margin-top:6px"},
+    h("div", {class: "small"}, h("span", {class: "badge " + (v.unhandled ? "bad" : "ok")}, `${v.findings.length} known vulnerabilit${v.findings.length === 1 ? "y" : "ies"}`),
+      v.unhandled ? ` - ${v.unhandled} not covered by the review log` : " - all covered by the review log"),
+    vulnTable(comp, v));
+}
+function vulnTable(comp, v){
+  const t = h("table", {class: "t", style: "margin-top:6px"}, h("tr", {}, ["Id", "Severity", "Fixed in", "Summary", "Review log"].map(x => h("th", {}, x))));
+  for (const f of v.findings){
+    let cell;
+    if (f.handled) cell = h("span", {class: "small"}, f.handled);
+    else {
+      const state = h("select", {style: "width:auto"}, ...["not_affected", "affected", "fixed", "under_investigation"].map(x => h("option", {value: x}, x.replace("_", " "))));
+      const note = h("input", {placeholder: "Why (e.g. feature not used)", style: "width:200px"});
+      cell = h("div", {class: "row"}, h("span", {class: "badge bad"}, "not assessed"), state, note,
+        h("button", {onclick: () => { recordTriage(comp, f.id, state.value, note.value.trim()); rerenderChecks(); }}, "Record"));
+    }
+    t.append(h("tr", {},
+      h("td", {class: "mono", style: "min-width:150px"}, h("a", {href: f.url, target: "_blank", rel: "noopener", style: "white-space:nowrap"}, f.id),
+        f.aliases.length ? h("div", {class: "muted small"}, f.aliases.slice(0, 3).join(", ")) : null),
+      h("td", {}, f.severity || "–"), h("td", {class: "mono"}, f.fixed_in.join(", ") || "–"),
+      h("td", {class: "small"}, f.summary || "–"), h("td", {}, cell)));
+  }
+  return t;
+}
+function rerenderChecks(){
+  if ($("view-checks").classList.contains("on")) renderChecks(); else rerender();
+}
+function renderChecks(){
+  const page = $("checks"); page.replaceChildren();
+  const comps = Object.values(S.review);
+  const run = async (kind, fn) => {
+    S.checks[kind] = "busy"; renderChecks();
+    try{ await fn(); S.checks[kind] = "done"; }catch(e){ S.checks[kind] = e.message; }
+    renderChecks();
+  };
+  const noNvd = h("input", {type: "checkbox", id: "noNvd", style: "width:auto"});
+  page.append(h("div", {class: "card"},
+    h("h3", {}, "Online checks"),
+    h("p", {class: "muted small", style: "margin:0 0 8px"},
+      "Look up the newest upstream release of every third-party component, and known vulnerabilities in the versions shipped. ",
+      "Sends only each component's upstream name, package purl or CPE - to GitHub, PyPI, npm, OSV.dev and the NVD. Nothing is changed until you press a button below a result."),
+    h("div", {class: "toolbar", style: "margin:0"},
+      h("button", {class: "primary", disabled: S.checks.upstream === "busy", onclick: () => run("upstream", () => lookUpUpstream())},
+        S.checks.upstream === "busy" ? "Checking upstream…" : "Check upstream releases"),
+      h("button", {class: "primary", disabled: S.checks.vulns === "busy", onclick: () => run("vulns", () => lookUpVulns(null, noNvd.checked))},
+        S.checks.vulns === "busy" ? "Checking vulnerabilities…" : "Check known vulnerabilities"),
+      h("label", {class: "small", for: "noNvd", style: "display:flex;gap:4px;align-items:center"}, noNvd, "Skip CPE lookups (the NVD is slow without an API key)"),
+      h("span", {style: "flex:1"}),
+      S.vulnReport ? h("button", {onclick: () => {
+        const a = h("a", {href: URL.createObjectURL(new Blob([S.vulnReport], {type: "text/markdown"})), download: "vulnerabilities.md"});
+        document.body.append(a); a.click(); a.remove(); }}, "Download vulnerability report") : null)));
+  for (const k of ["upstream", "vulns"]) if (S.checks[k] && !["busy", "done"].includes(S.checks[k]))
+    page.append(h("div", {class: "banner bad"}, (k === "upstream" ? "Upstream check: " : "Vulnerability check: ") + S.checks[k]));
+
+  const t = h("table", {class: "t"}, h("tr", {}, ["Component", "Ships", "Recorded latest", "Newest upstream", "Not yet assessed", "Vulnerabilities", ""].map(x => h("th", {}, x))));
+  for (const row of comps){
+    const comp = findComponent(row.name); if (!comp) continue;
+    const u = S.upstream[row.name], v = S.vulns[row.name];
+    const open = S.checksOpen === row.name;
+    let up = "–", na = "–", vul = "–";
+    if (u){
+      up = u.error ? h("span", {class: "small", style: "color:var(--warn)", title: u.error}, u.error.startsWith("no upstream source") ? "no source" : "error")
+         : u.manual ? h("a", {href: u.manual, target: "_blank", rel: "noopener", class: "small"}, "check by hand")
+         : h("span", {class: "mono"}, u.latest);
+      const todo = notAssessed(comp, u);
+      na = todo.length ? h("span", {class: "badge Due-soon"}, todo.length + " release(s)") : (u.latest ? h("span", {class: "badge ok"}, "none") : "–");
+    }
+    if (v){
+      vul = v.error && !v.findings.length ? h("span", {class: "small", style: "color:var(--warn)"}, "error")
+          : !v.looked_up.length ? h("span", {class: "muted small", title: v.note}, "no purl / cpe")
+          : !v.findings.length ? h("span", {class: "badge ok"}, "none known")
+          : h("span", {class: "badge " + (v.unhandled ? "bad" : "ok")}, `${v.findings.length}${v.unhandled ? `, ${v.unhandled} not assessed` : ", all assessed"}`);
+    }
+    t.append(h("tr", {class: "click" + (open ? " sel" : ""), onclick: () => { S.checksOpen = open ? null : row.name; renderChecks(); }},
+      h("td", {}, h("b", {}, row.name), h("div", {class: "muted small"}, row.group)),
+      h("td", {class: "mono"}, row.ships), h("td", {class: "mono"}, row.latest_available || "–"),
+      h("td", {}, up), h("td", {}, na), h("td", {}, vul),
+      h("td", {style: "white-space:nowrap"},
+        h("button", {class: "link", onclick: e => { e.stopPropagation(); startSession([row.name], localStorage.getItem("reviewer") || "", "all"); showTab("review"); }}, "Review"))));
+    if (open) t.append(h("tr", {}, h("td", {colspan: 7, style: "background:#fbfbfc"}, checkDetail(comp, u, v))));
+  }
+  page.append(t);
+  page.append(h("p", {class: "muted small"},
+    "A component is looked up by its ", h("code", {}, "upstream"), " key (github, pypi or npm), or a pkg:pypi / pkg:npm / pkg:github purl, for releases; ",
+    "by a package purl (OSV.dev) or ", h("code", {}, "cpe"), " (NVD) for vulnerabilities. Embedded C libraries usually need a CPE. See Help."));
+}
+function checkDetail(comp, u, v){
+  const reviewer = localStorage.getItem("reviewer") || "";
+  const kids = [];
+  if (u && !u.error && !u.manual){
+    kids.push(h("div", {class: "row"},
+      h("span", {}, "Newest upstream ", h("b", {class: "mono"}, u.latest), u.latest_released ? ` (${u.latest_released})` : "",
+        u.track ? ` on the ${u.track} line; newest overall ${u.latest_overall}` : ""),
+      comp.review?.latest_available === u.latest ? h("span", {class: "badge ok"}, "recorded as latest available")
+        : h("button", {onclick: () => { useLatest(comp, u.latest); refreshReview().then(renderChecks); }}, `Use ${u.latest} as latest available`),
+      notAssessed(comp, u).length ? h("button", {onclick: () => { const todo = notAssessed(comp, u); assessNewer(comp, todo, reviewer); refreshReview().then(renderChecks);
+        toast(`Added ${todo.length} release(s) to assess - finish them in the guided review`); }},
+        `+ Add ${notAssessed(comp, u).join(", ")} to assess`) : null));
+    if (u.newer.length) kids.push(h("div", {class: "small", style: "margin-top:4px"}, "Newer than shipped: ",
+      ...u.newer.map((x, i) => [i ? ", " : "", h("a", {href: x.url, target: "_blank", rel: "noopener", class: "mono"}, x.version)]).flat()));
+  } else if (u?.error) kids.push(h("div", {class: "small", style: "color:var(--warn)"}, u.error));
+  if (v) kids.push(vulnSummary(comp, v));
+  if (!kids.length) kids.push(h("div", {class: "muted small"}, "Not checked yet - use the buttons above."));
+  return h("div", {class: "lookup", style: "margin:4px 0"}, ...kids);
+}
+
+// ---------------------------------------------------------------------------
+// changes: compare two releases, saved versions
+// ---------------------------------------------------------------------------
+async function renderHistory(){
+  const page = $("history"); page.replaceChildren();
+  let saved = {enabled: false, entries: []};
+  try{ saved = await api("POST", "/api/history", {}); }catch(e){ /* older server */ }
+  S.historyOn = saved.enabled;
+  const choices = () => [
+    h("option", {value: "current"}, S.dirty ? "This file, with unsaved edits" : "This file"),
+    h("option", {value: "file"}, "A file… (components.yaml or .cdx.json)"),
+    ...saved.entries.map(e => h("option", {value: "h:" + e.id}, `Saved ${e.time.replace("T", " ")}${e.by ? " by " + e.by : ""}`)),
+  ];
+  const side = label => {
+    const sel = h("select", {style: "width:auto;max-width:320px"}, ...choices());
+    const file = h("input", {type: "file", accept: ".yaml,.yml,.json", style: "display:none"});
+    const name = h("span", {class: "muted small"});
+    sel.addEventListener("change", () => { if (sel.value === "file") file.click(); name.textContent = ""; });
+    file.addEventListener("change", () => { name.textContent = file.files[0]?.name || ""; if (!file.files[0]) sel.value = "current"; });
+    const get = async () => {
+      if (sel.value === "current") return {kind: "doc", doc: S.doc, label: S.dirty ? "this file (unsaved)" : "this file"};
+      if (sel.value === "file"){
+        const f = file.files[0]; if (!f) throw new Error(`Choose a file for "${label}"`);
+        return {kind: "text", text: await f.text(), label: f.name};
+      }
+      const id = sel.value.slice(2);
+      return {kind: "history", id, label: "saved " + id};
+    };
+    return {el: h("span", {class: "row", style: "display:inline-flex;gap:6px;align-items:center"}, h("b", {class: "small"}, label), sel, file, name), sel, get};
+  };
+  const oldSide = side("From"), newSide = side("To");
+  // default: what the last save changed (or, with unsaved edits, what they change)
+  const from = S.dirty ? saved.entries[0] : saved.entries[1];
+  if (from) oldSide.sel.value = "h:" + from.id;
+  const cbom = h("input", {type: "checkbox", id: "cmpCbom", style: "width:auto"});
+  const out = h("div");
+  const drawResult = () => {
+    out.replaceChildren();
+    if (!S.compare) return;
+    const r = S.compare.result;
+    out.append(h("div", {class: "stats", style: "margin-top:10px"},
+      [["Added", r.added.length], ["Removed", r.removed.length], ["Changed", r.changed.length], ["Unchanged", r.unchanged]].map(([l, n]) =>
+        h("div", {class: "stat"}, h("b", {}, n), h("span", {}, l)))));
+    const ups = r.changed.filter(c => c.version_changed);
+    if (ups.length){
+      const t = h("table", {class: "t"}, h("tr", {}, ["Component", "From", "To", "Decision", "Ticket", "Reason"].map(x => h("th", {}, x))));
+      for (const c of ups) t.append(h("tr", {}, h("td", {}, h("b", {}, c.name)), h("td", {class: "mono"}, c.old_version), h("td", {class: "mono"}, c.new_version),
+        h("td", {}, c.decision ? h("span", {class: "badge " + c.decision}, c.decision) : c.first_party ? h("span", {class: "muted small"}, "first party")
+          : c.crypto_asset ? "–" : h("span", {class: "badge bad"}, "not recorded")),
+        h("td", {class: "small"}, c.ticket || "–"), h("td", {class: "small"}, c.rationale || "–")));
+      out.append(h("h3", {}, "Version changes"), t);
+    }
+    const simple = (title, list) => list.length ? [h("h3", {}, title), h("table", {class: "t"}, h("tr", {}, ["Component", "Version", "Group"].map(x => h("th", {}, x))),
+      ...list.map(c => h("tr", {}, h("td", {}, h("b", {}, c.name)), h("td", {class: "mono"}, c.version || "–"), h("td", {class: "small"}, c.group || c.type))))] : [];
+    out.append(...simple("Added", r.added), ...simple("Removed", r.removed));
+    const other = r.changed.flatMap(c => c.diffs.filter(d => d.field !== "Version").map(d => [c.name, d]));
+    if (other.length) out.append(h("h3", {}, "Other changes"), h("table", {class: "t"}, h("tr", {}, ["Component", "What", "Before", "After"].map(x => h("th", {}, x))),
+      ...other.map(([n, d]) => h("tr", {}, h("td", {}, h("b", {}, n)), h("td", {class: "small"}, d.field), h("td", {class: "small mono"}, d.old || "–"), h("td", {class: "small mono"}, d.new || "–")))));
+    if (!r.added.length && !r.removed.length && !r.changed.length) out.append(h("p", {class: "muted"}, "No component changed."));
+  };
+  page.append(h("div", {class: "card"},
+    h("h3", {}, "Compare two releases"),
+    h("p", {class: "muted small", style: "margin:0 0 8px"},
+      "What was added, removed or changed between two versions of the component list, with the review decision recorded for each new version. ",
+      "Pick a saved version, this file, or a components.yaml / SBOM (.cdx.json) from an earlier release - e.g. the one tagged in git or attached to the release."),
+    h("div", {class: "toolbar", style: "margin:0;flex-wrap:wrap"}, oldSide.el, newSide.el,
+      h("label", {class: "small", for: "cmpCbom", style: "display:flex;gap:4px;align-items:center"}, cbom, "Crypto assets (CBOM)"),
+      h("button", {class: "primary", onclick: async () => {
+        try{
+          S.compare = await api("POST", "/api/compare", {old: await oldSide.get(), new: await newSide.get(), cbom: cbom.checked});
+          drawResult();
+        }catch(e){ toast(e.message, true); } }}, "Compare"),
+      h("button", {onclick: () => {
+        if (!S.compare) return toast("Compare first", true);
+        const a = h("a", {href: URL.createObjectURL(new Blob([S.compare.markdown], {type: "text/markdown"})), download: "changes.md"});
+        document.body.append(a); a.click(); a.remove(); }}, "Download as Markdown")),
+    out));
+  drawResult();
+
+  const card = h("div", {class: "card"}, h("h3", {}, "Saved versions"));
+  if (!saved.enabled){
+    card.append(h("p", {class: "muted small", style: "margin:0"},
+      "Not kept by this server: each save keeps only the previous version, as components.yaml.bak. ",
+      "Start it with ", h("code", {}, "--history"), " (or SBOM_UI_HISTORY=1; the Docker image does) to keep every saved version here. ",
+      "When components.yaml is in git, git already keeps its history."));
+  } else if (!saved.entries.length){
+    card.append(h("p", {class: "muted small", style: "margin:0"}, "None yet - every save from now on is kept here."));
+  } else {
+    const view = h("div");
+    const t = h("table", {class: "t"}, h("tr", {}, ["Saved", "By", "Change", ""].map(x => h("th", {}, x))));
+    for (const e of saved.entries){
+      t.append(h("tr", {},
+        h("td", {}, e.time.replace("T", " "), e.note ? h("div", {class: "muted small"}, e.note) : null),
+        h("td", {}, e.by || h("span", {class: "muted"}, "–")),
+        h("td", {class: "mono small"}, e.first ? "first copy" : h("span", {}, h("span", {style: "color:var(--ok)"}, "+" + e.added), " ", h("span", {style: "color:var(--bad)"}, "−" + e.removed))),
+        h("td", {style: "white-space:nowrap"},
+          h("button", {class: "link", onclick: () => showSaved(e.id, view, "diff")}, "Changes"), " · ",
+          h("button", {class: "link", onclick: () => showSaved(e.id, view, "text")}, "View"), " · ",
+          h("button", {class: "link", onclick: () => restoreSaved(e)}, "Restore…"))));
+    }
+    card.append(h("p", {class: "muted small", style: "margin:0 0 8px"}, `${saved.entries.length} kept, newest first. Restoring opens that version as unsaved edits; nothing changes until you Save.`), t, view);
+  }
+  page.append(card);
+}
+async function showSaved(id, box, what){
+  try{
+    const d = await api("POST", "/api/history", {id});
+    const pre = h("pre", {class: "diff"});
+    if (what === "text") pre.textContent = d.text;
+    else for (const line of (d.diff || "(no change)").split("\n"))
+      pre.append(h("span", {class: line.startsWith("@@") ? "hunk" : line.startsWith("+") && !line.startsWith("+++") ? "add" : line.startsWith("-") && !line.startsWith("---") ? "del" : ""}, line + "\n"));
+    box.replaceChildren(h("h3", {}, (what === "text" ? "Saved " : "Changes made by the save of ") + d.entry.time.replace("T", " ")), pre);
+    box.scrollIntoView({behavior: "smooth", block: "nearest"});
+  }catch(e){ toast(e.message, true); }
+}
+async function restoreSaved(e){
+  if (S.dirty && !confirm("Discard your unsaved edits and open the version saved " + e.time.replace("T", " ") + "?")) return;
+  try{
+    const d = await api("POST", "/api/history", {id: e.id});
+    const up = await api("POST", "/api/upload", {text: d.text, name: "saved " + e.time.replace("T", " ")});
+    S.doc = up.doc; S.baseText = d.text; S.uploadName = "the version saved " + e.time.replace("T", " ");
+    REVIEW_SECTIONS = up.review_sections || REVIEW_SECTIONS;
+    $("path").textContent = `${S.path} (restoring ${e.time.replace("T", " ")} - not saved)`;
+    setDirty(true); renderTree(); renderEditor(); await refreshReview();
+    showTab("components");
+    toast("Opened the saved version - press Save to make it current");
+  }catch(err){ toast(err.message, true); }
+}
+
 async function showTab(name){
   const cur = document.querySelector("#tabs button.on")?.dataset.tab;
   if (cur === "yaml" && name !== "yaml" && yamlChanged()){
@@ -1361,6 +1737,8 @@ async function showTab(name){
   document.querySelectorAll(".view").forEach(v => v.classList.toggle("on", v.id === "view-" + name));
   if (name === "review") renderReview();
   if (name === "sbom" || name === "cbom") renderBom(name);
+  if (name === "checks") renderChecks();
+  if (name === "history") renderHistory();
 }
 $("tabs").addEventListener("click", e => { if (e.target.dataset.tab) showTab(e.target.dataset.tab); });
 $("saveBtn").addEventListener("click", save);
