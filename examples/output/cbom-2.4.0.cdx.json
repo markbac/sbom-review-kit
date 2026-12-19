@@ -1,14 +1,14 @@
 {
   "bomFormat": "CycloneDX",
   "specVersion": "1.6",
-  "serialNumber": "urn:uuid:62da853d-44b3-4226-9403-65ac90ee8aac",
+  "serialNumber": "urn:uuid:767547a8-5de7-4984-8d14-292f9dd1455c",
   "version": 1,
   "metadata": {
-    "timestamp": "2026-12-18T22:12:50.185657+00:00",
+    "timestamp": "2026-12-19T13:52:32.631959+00:00",
     "tools": [
       {
         "name": "sbom-review-kit",
-        "version": "1.0.0"
+        "version": "1.1.0"
       }
     ],
     "component": {
@@ -32,6 +32,33 @@
       "type": "firmware",
       "bom-ref": "assembly-application",
       "name": "Application Firmware"
+    },
+    {
+      "type": "firmware",
+      "bom-ref": "application-firmware-first-party-sensor-application",
+      "name": "Sensor Application",
+      "version": "2.4.0",
+      "supplier": {
+        "name": "Example Devices Ltd"
+      },
+      "description": "Application firmware: sensing, scheduling, power management and the cloud reporting client. Takes the product version.",
+      "licenses": [
+        {
+          "license": {
+            "name": "Proprietary"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "cdx:group",
+          "value": "Application Firmware (First-party)"
+        },
+        {
+          "name": "example:location",
+          "value": "src/"
+        }
+      ]
     },
     {
       "type": "library",
@@ -102,6 +129,32 @@
       "type": "firmware",
       "bom-ref": "assembly-bootloader",
       "name": "Bootloader"
+    },
+    {
+      "type": "firmware",
+      "bom-ref": "bootloader-first-party-bootloader-customisations",
+      "name": "Bootloader Customisations",
+      "version": "2.4.0",
+      "supplier": {
+        "name": "Example Devices Ltd"
+      },
+      "licenses": [
+        {
+          "license": {
+            "name": "Proprietary"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "cdx:group",
+          "value": "Bootloader (First-party)"
+        },
+        {
+          "name": "example:location",
+          "value": "boot/custom/"
+        }
+      ]
     },
     {
       "type": "firmware",
@@ -332,12 +385,14 @@
     {
       "ref": "assembly-application",
       "dependsOn": [
+        "application-firmware-first-party-sensor-application",
         "application-firmware-third-party-exampletls"
       ]
     },
     {
       "ref": "assembly-bootloader",
       "dependsOn": [
+        "bootloader-first-party-bootloader-customisations",
         "bootloader-third-party-exampleboot"
       ]
     },
@@ -363,6 +418,18 @@
       "provides": [
         "crypto-sha-256",
         "crypto-ecdsa-p256-image-verification"
+      ]
+    },
+    {
+      "ref": "bootloader-first-party-bootloader-customisations",
+      "dependsOn": [
+        "crypto-ecdsa-p256-image-verification"
+      ]
+    },
+    {
+      "ref": "application-firmware-first-party-sensor-application",
+      "dependsOn": [
+        "crypto-tls-1-3"
       ]
     }
   ]

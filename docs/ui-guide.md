@@ -175,6 +175,10 @@ says so when you press the button, and Preview still works.
   an earlier release or another tool. **Download JSON** saves the
   document you're viewing.
 
+**Tree** (the default) shows the product, its assemblies and the
+components in each, indented; **List** shows every entry flat. Typing
+in the filter always gives a flat list of matches.
+
 The summary shows the product, component count, spec version and how
 many components have no known version. Click a row for its details:
 identifiers, licence, links (website, and the shipped release's notes)
@@ -186,13 +190,38 @@ JSON* shows the raw document.
 ![CBOM tab with SHA-256 selected](images/ui-cbom.jpg)
 
 This tab works like the SBOM tab, for the cryptography bill of
-materials. The table lists the components that provide crypto, then
-each asset: its type (algorithm, protocol, certificate, related crypto
+materials. In **Tree** view the product, its assemblies and the
+components that provide or use crypto are shown as a hierarchy. Under
+each component are the assets it provides (↳) and the assets it uses
+(⇢, marked *uses*), so an asset can appear in more than one place.
+**List** shows the components and then the assets. For each asset the
+table shows: its type (algorithm, protocol, certificate, related crypto
 material), primitive or material type, curve or parameters, mode,
 functions, and **Provided by**: the component or components that
-implement it, or *product* when nothing is named. SHA-256 above is
+implement it, or *product* when nothing is named; and **Used by**: the
+components that rely on it (`used_by` in the YAML). SHA-256 above is
 provided by both the TLS library and the bootloader. Click a row for its
 crypto properties and the raw JSON.
+
+## Upload and download
+
+The header has **Upload…**, **Download**, **Help** and **About**, and
+shows the version of the kit.
+
+- **Upload…** opens a `components.yaml` from your computer. Nothing on
+  the server changes: the file is shown as unsaved edits, so you can
+  look at the review, generate the SBOM and CBOM and download the
+  outputs. **Save** replaces the server's file with it (after asking,
+  and keeping a `.bak`), keeping the uploaded file's comments.
+  **Reload** goes back to the server's file.
+- **Download** gives, from what is on screen (unsaved edits included):
+  the YAML, the SBOM, the CBOM, the review report as PDF or Markdown,
+  or **Everything** in one ZIP. The SBOM and CBOM use the product's
+  version. If the YAML names a logo or report template the server
+  doesn't have (common with an uploaded file), the report is made
+  without it and a note says so; in the ZIP the note is `NOTES.txt`.
+- **Help** (or F1) is a short version of this guide; **About** shows the
+  version and the file being edited.
 
 ## Security
 

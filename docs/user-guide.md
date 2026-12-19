@@ -135,7 +135,10 @@ cryptographic_assets:
 Each entry's `usage` becomes its description and `location` its
 evidence. Any other key becomes a `<ns>:<key>` property. `provided_by`
 names the component (or a list of components) that implements the
-asset. Entries without it are attached to the product. Shorthand
+asset. Entries without it are attached to the product. `used_by` (a
+name or a list, optional) names the components that rely on the asset;
+each gets a CycloneDX `dependsOn` on it, and the UI shows it under
+"Used by". Shorthand
 primitive names are mapped to CycloneDX values: `key-agreement` becomes
 `key-agree`, `aead` becomes `ae`, and `cipher` becomes `block-cipher`.
 See [worked-example.md](worked-example.md#the-cbom) for the output.
@@ -212,6 +215,7 @@ the log.
 |---|---|
 | `SBOM failed CycloneDX 1.6 validation` | A field has a value CycloneDX doesn't allow, often a component `type` or a licence id that isn't on the SPDX list. Put non-SPDX licences in `license` instead of `spdx_expression`. |
 | `provided_by 'X' matches no component name` | Spelling must match a component's `name` exactly. The asset falls back to the product. |
+| `used_by 'X' matches no component name` | As above; that link is left out. |
 | A component is missing from the review | It sits under a `first_party` key, or its section isn't a list of mappings with a `name`. |
 | `PDF output needs xhtml2pdf` | `pip install -r requirements-pdf.txt` |
 | `report logo not found` | `metadata.report.logo` is relative to `components.yaml` |

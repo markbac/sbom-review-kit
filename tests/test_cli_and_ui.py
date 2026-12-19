@@ -54,7 +54,7 @@ def test_ui_review_and_generate(server):
     assert status == 200
     assert gen["sbom_errors"] == "" and gen["cbom_errors"] == ""
     # 9 assets + 2 providers + the 3 assemblies holding them (not the radio)
-    assert len(gen["cbom"]["components"]) == 14
+    assert len(gen["cbom"]["components"]) == 16
 
 
 def test_ui_save_writes_backup_and_detects_conflicts(server, example_copy):
@@ -97,11 +97,15 @@ def test_ui_report_pdf_and_html(server, example_copy):
         assert b"ExampleNet IP Stack" in r.read()
 
 
-def test_ui_report_bad_setting_is_400(server):
+def test_ui_report_missing_logo_is_noted(server):
     _, d = call(server + "/api/manifest")
     d["doc"]["metadata"]["report"]["logo"] = "missing.png"
-    status, err = call(server + "/api/report", {"doc": d["doc"], "format": "html"})
-    assert status == 400 and "logo not found" in err["error"]
+    body = json.dumps({"doc": d["doc"], "format": "html"}).encode()
+    req = urllib.request.Request(server + "/api/report", data=body, headers={"Content-Type": "application/json"})
+    with urllib.request.urlopen(req) as r:
+        notes = json.loads(r.headers["X-Notes"])
+        assert "<h1>Component Review</h1>" in r.read().decode()
+    assert any("logo not found" in n for n in notes)
 
 
 def test_review_report_cli_pdf(example_copy, tmp_path):
@@ -136,3 +140,77 @@ def test_ui_allowed_host_names(server):
         assert status("SBOM.example.lan") == 200
     finally:
         ui_mod.ALLOWED_HOSTS.discard("sbom.example.lan")
+
+
+def raw_post(server, path, body):
+    req = urllib.request.Request(server + path, data=json.dumps(body).encode(),
+                                 headers={"Content-Type": "application/json"})
+    try:
+        r = urllib.request.urlopen(req)
+        return r.status, dict(r.headers), r.read()
+    except urllib.error.HTTPError as e:
+        return e.code, dict(e.headers), e.read()
+
+
+UPLOADED = """# my product
+product:
+  name: "Uploaded Widget"
+  version: "0.3.0"
+libs:
+  - name: "SomeLib"   # a comment to keep
+    version: "1.0"
+"""
+
+
+def test_ui_upload_parses_and_rejects(server):
+    status, d = call(server + "/api/upload", {"text": UPLOADED})
+    assert status == 200 and d["doc"]["product"]["name"] == "Uploaded Widget"
+    assert d["review_sections"] == ["libs"]
+    assert call(server + "/api/upload", {"text": "a: [1,"})[0] == 400
+    assert call(server + "/api/upload", {"text": "- just\n- a list\n"})[0] == 400
+    assert call(server + "/api/upload", {"text": "foo: bar\n"})[0] == 400
+
+
+def test_ui_download_each_output(server):
+    _, d = call(server + "/api/upload", {"text": UPLOADED})
+    doc = d["doc"]
+    doc["libs"][0]["version"] = "1.1"
+    base = {"doc": doc, "base_text": UPLOADED, "filename": "mine.yaml"}
+    status, h, data = raw_post(server, "/api/download", {**base, "what": "yaml"})
+    assert status == 200 and 'filename="mine.yaml"' in h["Content-Disposition"]
+    text = data.decode()
+    assert "# a comment to keep" in text and 'version: "1.1"' in text and "# my product" in text
+    status, h, data = raw_post(server, "/api/download", {**base, "what": "sbom"})
+    assert status == 200 and 'filename="sbom-0.3.0.cdx.json"' in h["Content-Disposition"]
+    assert json.loads(data)["metadata"]["component"]["name"] == "Uploaded Widget"
+    status, h, data = raw_post(server, "/api/download", {**base, "what": "cbom"})
+    assert status == 400 and b"Nothing to put in a CBOM" in data
+    status, h, data = raw_post(server, "/api/download", {**base, "what": "md"})
+    assert status == 200 and data.startswith(b"# Component Review")
+    status, h, data = raw_post(server, "/api/download", {**base, "what": "pdf"})
+    assert status == 200 and data.startswith(b"%PDF")
+    assert raw_post(server, "/api/download", {**base, "what": "exe"})[0] == 400
+
+
+def test_ui_download_zip(server):
+    import io
+    import zipfile
+    _, d = call(server + "/api/manifest")
+    status, h, data = raw_post(server, "/api/download", {"doc": d["doc"], "what": "zip"})
+    assert status == 200 and h["Content-Type"] == "application/zip"
+    names = sorted(zipfile.ZipFile(io.BytesIO(data)).namelist())
+    assert "components.yaml" in names and "cbom-2.4.0.cdx.json" in names and "sbom-2.4.0.cdx.json" in names
+    assert any(n.endswith(".pdf") for n in names) and any(n.endswith(".md") for n in names)
+    assert "NOTES.txt" in names        # the example's logo isn't beside the test copy
+
+
+def test_ui_save_uploaded_file(server, example_copy):
+    _, m = call(server + "/api/manifest")
+    _, d = call(server + "/api/upload", {"text": UPLOADED})
+    doc = d["doc"]
+    doc["libs"][0]["version"] = "2.0"
+    status, saved = call(server + "/api/save", {"doc": doc, "hash": m["hash"], "base_text": UPLOADED})
+    assert status == 200 and saved["doc"]["product"]["name"] == "Uploaded Widget"
+    text = example_copy.read_text(encoding="utf-8")
+    assert "# a comment to keep" in text and 'version: "2.0"' in text
+    assert "Example Smart Sensor" in example_copy.with_suffix(".yaml.bak").read_text(encoding="utf-8")

@@ -123,7 +123,9 @@ Cryptography is usually listed by what the product does (sign images,
 secure TLS), not by library. So the CBOM is built mainly from a
 `cryptographic_assets` inventory. `provided_by` links each asset to the
 component(s) that implement it, using CycloneDX `dependencies[].provides`,
-which is what the standard defines for this. Unlinked assets hang off
+which is what the standard defines for this. `used_by` gives the other
+direction, the components that rely on an asset, as `dependsOn` from the
+component to the asset. Unlinked assets hang off
 the product so that nothing is lost. A name that doesn't match any
 component is a warning, not an error. Non-cryptographic checks such as
 CRCs can be listed for completeness, but they are kept out of the CBOM

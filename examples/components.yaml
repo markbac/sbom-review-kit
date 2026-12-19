@@ -295,7 +295,8 @@ radio_firmware:
 
 # =============================================================================
 # CRYPTOGRAPHIC ASSETS (feeds the CBOM)
-# provided_by names the component(s) that implement an asset.
+# provided_by names the component(s) that implement an asset;
+# used_by (optional) the component(s) that rely on it.
 # =============================================================================
 
 cryptographic_assets:
@@ -337,6 +338,7 @@ cryptographic_assets:
       primitive: signature
       curve: secp256r1
       provided_by: "ExampleBoot"
+      used_by: "Bootloader Customisations"
       usage: "Verifies the firmware image signature before booting it."
 
   protocols:
@@ -346,6 +348,7 @@ cryptographic_assets:
       protocol_type: tls
       version: "1.3"
       provided_by: "ExampleTLS"
+      used_by: "Sensor Application"
       usage: "Secures the connection to the cloud service."
 
   certificates:

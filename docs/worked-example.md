@@ -313,6 +313,19 @@ under both the TLS library and the bootloader. Assets with no provider
                "crypto-firmware-signing-public-key"] }
 ```
 
+`used_by` records the other side: the components that rely on an asset.
+Each becomes a `dependsOn` from that component to the asset, the usual
+way a CBOM says "this uses that". In the example the sensor application
+uses TLS 1.3, and the bootloader customisations use the image-verification
+signature:
+
+```json
+{ "ref": "application-firmware-first-party-sensor-application",
+  "dependsOn": ["crypto-tls-1-3"] },
+{ "ref": "bootloader-first-party-bootloader-customisations",
+  "dependsOn": ["crypto-ecdsa-p256-image-verification"] }
+```
+
 That link lets the two documents be read together. If the review of
 ExampleTLS adopts a release with a crypto fix, the CBOM shows which
 algorithms and protocols that component provides.

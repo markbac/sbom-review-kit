@@ -107,7 +107,8 @@ def _review_dict(r: ComponentReview) -> dict:
 
 def build_context(manifest: dict, today: "dt.date | None" = None,
                   components: "list[str] | None" = None,
-                  reviewer: str = "", base_dir: "Path | None" = None) -> dict:
+                  reviewer: str = "", base_dir: "Path | None" = None,
+                  notes: "list[str] | None" = None) -> dict:
     """Everything a report template can use.
 
     Args:
@@ -139,7 +140,13 @@ def build_context(manifest: dict, today: "dt.date | None" = None,
          "ticket": x["ticket"], "rationale": x["rationale"]}
         for r in items for x in r["releases"] if x["planned"]
     ]
-    logo = _resolve(base_dir, cfg.get("logo"), "logo")
+    try:
+        logo = _resolve(base_dir, cfg.get("logo"), "logo")
+    except ReportError as exc:
+        if notes is None:
+            raise
+        notes.append(f"{exc} - report made without a logo")
+        logo = None
     return {
         "report": cfg,
         "logo": _data_uri(logo) if logo else "",
@@ -197,10 +204,24 @@ def html_to_pdf(html: str, base_dir: Path) -> bytes:
 
 def build_report(manifest: dict, manifest_path: Path, fmt: str = "pdf", *,
                  today: "dt.date | None" = None, components: "list[str] | None" = None,
-                 reviewer: str = "", template: "Path | None" = None) -> "bytes | str":
-    """The report for a manifest as PDF bytes (fmt='pdf') or HTML text."""
+                 reviewer: str = "", template: "Path | None" = None,
+                 notes: "list[str] | None" = None) -> "bytes | str":
+    """The report for a manifest as PDF bytes (fmt='pdf') or HTML text.
+
+    With a ``notes`` list, a logo or template that can't be found is
+    skipped (the built-in template is used) and the reason appended to
+    ``notes``, instead of raising ReportError - for an uploaded file whose
+    logo isn't on the server.
+    """
     base_dir = Path(manifest_path).resolve().parent
-    context = build_context(manifest, today, components, reviewer, base_dir)
-    template = template or _resolve(base_dir, context["report"].get("template"), "template")
+    context = build_context(manifest, today, components, reviewer, base_dir, notes)
+    if not template:
+        try:
+            template = _resolve(base_dir, context["report"].get("template"), "template")
+        except ReportError as exc:
+            if notes is None:
+                raise
+            notes.append(f"{exc} - built-in template used")
+            template = None
     html = render_html(context, template)
     return html_to_pdf(html, base_dir) if fmt == "pdf" else html

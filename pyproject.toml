@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "sbom-review-kit"
-version = "1.0.0"
+version = "1.1.0"
 description = "Component list in YAML, periodic third-party component reviews, CycloneDX SBOM and CBOM"
 readme = "README.md"
 requires-python = ">=3.10"

@@ -25,7 +25,7 @@ metadata:
 
 product:
   name: "sbom-review-kit"
-  version: "1.0.0"
+  version: "1.1.0"
   type: application
   supplier: "sbom-review-kit contributors"
   description: >

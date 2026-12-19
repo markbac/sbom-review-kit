@@ -117,16 +117,107 @@ details > summary{cursor:pointer;color:var(--accent);font-size:13px;margin-top:8
 .timeline li::before{content:"";position:absolute;left:-5px;top:10px;width:8px;height:8px;border-radius:50%;background:var(--line)}
 #toast{position:fixed;right:18px;bottom:18px;max-width:460px;padding:10px 14px;border-radius:8px;background:#1d2330;color:#fff;font-size:13px;box-shadow:0 6px 24px rgba(0,0,0,.18);display:none;z-index:9}
 #toast.bad{background:var(--bad)}
+.t td.tname{white-space:nowrap}
+.t td.tname .tw{display:inline-block;color:#9aa4b2;font-family:ui-monospace,monospace;font-size:12px;margin-right:4px}
+.t tr.root td{background:#f4f7fb}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.seg button{border:none;border-radius:0;padding:4px 10px}
+.seg button.on{background:var(--accent);color:#fff}
+header .ver{font-size:12px;color:var(--muted);white-space:nowrap}
+dialog.info{border:1px solid var(--line);border-radius:10px;padding:0;max-width:760px;width:calc(100% - 40px);box-shadow:0 10px 40px rgba(0,0,0,.2)}
+dialog.info::backdrop{background:rgba(20,30,45,.35)}
+dialog.info .dh{display:flex;align-items:center;justify-content:space-between;padding:12px 18px;border-bottom:1px solid var(--line);background:var(--panel)}
+dialog.info .dh h2{margin:0;font-size:16px}
+dialog.info .db{padding:6px 20px 16px;max-height:70vh;overflow:auto;font-size:13.5px;line-height:1.5}
+dialog.info .db h3{font-size:14px;margin:16px 0 4px}
+dialog.info .db ul{margin:4px 0;padding-left:20px}
+dialog.info code{background:#f1f3f6;padding:0 4px;border-radius:3px;font-size:12.5px}
+.menuwrap{position:relative}
+.menu{position:absolute;right:0;top:calc(100% + 4px);background:#fff;border:1px solid var(--line);border-radius:8px;
+      box-shadow:0 6px 24px rgba(0,0,0,.12);z-index:50;min-width:270px;padding:4px;display:none}
+.menu.open{display:block}
+.menu button{display:block;width:100%;text-align:left;border:none;border-radius:5px;padding:6px 10px}
+.menu button:hover{background:#eef2f8}
+.menu .hint{font-size:12px;color:var(--muted);padding:4px 10px 6px;border-top:1px solid var(--line);margin-top:4px}
 </style>
 </head>
 <body>
 <header>
   <h1>Components &amp; SBOM</h1>
+  <span class="ver" id="ver" title="sbom-review-kit version"></span>
   <span class="path" id="path"></span>
   <span class="dirty" id="dirty"></span>
+  <button id="uploadBtn" title="Open a components.yaml from your computer. Nothing on the server changes until you Save">Upload…</button>
+  <input type="file" id="uploadFile" accept=".yaml,.yml,application/yaml,text/yaml" style="display:none">
+  <span class="menuwrap">
+    <button id="downloadBtn" title="Download the YAML, SBOM, CBOM or review report for what is on screen">Download ▾</button>
+    <div class="menu" id="downloadMenu">
+      <button data-what="zip"><b>Everything</b> (ZIP)</button>
+      <button data-what="yaml">components.yaml</button>
+      <button data-what="sbom">SBOM (CycloneDX JSON)</button>
+      <button data-what="cbom">CBOM (CycloneDX JSON)</button>
+      <button data-what="pdf">Review report (PDF)</button>
+      <button data-what="md">Review report (Markdown)</button>
+      <div class="hint">From what is on screen, including unsaved edits. SBOM/CBOM use the product version.</div>
+    </div>
+  </span>
+  <button id="helpBtn" title="How to use this page (F1)">Help</button>
+  <button id="aboutBtn">About</button>
   <button id="reloadBtn" title="Discard unsaved edits and re-read components.yaml">Reload</button>
   <button class="primary" id="saveBtn" disabled title="Ctrl+S">Save</button>
 </header>
+<dialog class="info" id="helpDlg">
+  <div class="dh"><h2>Help</h2><button onclick="this.closest('dialog').close()">Close</button></div>
+  <div class="db">
+    <p>This page edits a <code>components.yaml</code>: the list of a product's components, their review history and
+    crypto assets. From it you can make a CycloneDX SBOM and CBOM and a review report.</p>
+    <h3>Tabs</h3>
+    <ul>
+      <li><b>Components</b>: pick an entry on the left and edit it. The dot shows its review status
+        (green current, amber due soon, red overdue or never reviewed). <b>+</b> adds an entry to a section.</li>
+      <li><b>Review</b>: the status of every third-party component and the issues found
+        (overdue reviews, newer releases not assessed, planned upgrades). <b>Start guided review</b> goes through
+        them one at a time: record the review, assess each new upstream release (adopt, skip or defer, with a reason)
+        and set the next due date. <b>PDF report</b> makes the signed-off report.</li>
+      <li><b>SBOM</b> / <b>CBOM</b>: <b>Generate</b> builds the CycloneDX 1.6 document from what is on screen and
+        checks it against the schema. <b>Tree</b> shows the product, its assemblies, their components and (CBOM) the
+        crypto assets each provides; <b>List</b> shows every entry flat. Typing in the filter always lists matches.</li>
+    </ul>
+    <h3>Saving</h3>
+    <ul>
+      <li>Edits stay in the page until you press <b>Save</b> (or Ctrl+S). Saving keeps the file's comments and layout,
+        and the previous file is kept as <code>components.yaml.bak</code>.</li>
+      <li>If someone else saved the file since you loaded it, Save refuses; <b>Reload</b> and make the change again.</li>
+    </ul>
+    <h3>Upload and download</h3>
+    <ul>
+      <li><b>Upload…</b> opens a <code>components.yaml</code> from your computer. Nothing on the server changes:
+        review it, generate the SBOM and CBOM and download the results. <b>Save</b> would replace the server's file with it;
+        <b>Reload</b> goes back to the server's file.</li>
+      <li><b>Download</b> gives the YAML, the SBOM, the CBOM, the review report (PDF or Markdown), or all of them in a ZIP,
+        made from what is on screen, unsaved edits included. A logo or report template the server doesn't have is
+        left out, and you are told.</li>
+    </ul>
+    <h3>Report branding</h3>
+    <p>Set <code>metadata.report</code> in the YAML: <code>title</code>, <code>organisation</code>, <code>logo</code>,
+    <code>template</code>, <code>accent_colour</code>, <code>classification</code>, <code>footer</code>.
+    Logo and template paths are relative to the YAML file.</p>
+    <h3>More</h3>
+    <p>The <code>docs/</code> folder of sbom-review-kit has the user guide, the review process, a worked example and the
+    YAML reference.</p>
+  </div>
+</dialog>
+<dialog class="info" id="aboutDlg">
+  <div class="dh"><h2>About</h2><button onclick="this.closest('dialog').close()">Close</button></div>
+  <div class="db">
+    <p><b>sbom-review-kit</b> <span id="aboutVer"></span></p>
+    <p>Keeps a product's component list in YAML, tracks periodic reviews of third-party components and the decision
+    taken on each upstream release, and generates CycloneDX 1.6 SBOM and CBOM documents and a review report.</p>
+    <p class="small muted">File: <span id="aboutPath"></span><br>
+    Output: CycloneDX 1.6 JSON, validated against the schema · reports by Jinja2 and xhtml2pdf<br>
+    This page loads nothing from other sites. There is no login: anyone who can open it can edit the file.</p>
+  </div>
+</dialog>
 <nav class="tabs" id="tabs">
   <button data-tab="components" class="on">Components</button>
   <button data-tab="review">Review</button>
@@ -154,12 +245,14 @@ details > summary{cursor:pointer;color:var(--accent);font-size:13px;margin-top:8
 // ---------------------------------------------------------------------------
 const S = {
   doc: null, hash: "", path: "", dirty: false,
+  baseText: null, uploadName: null, // set while an uploaded file is open (not saved yet)
   sel: null,                       // path array of the selected item
   review: {},                      // component name -> review state
   reviewError: "",
   boms: {sbom: null, cbom: null},  // {bom, errors, warnings, source}
   bomSel: {sbom: null, cbom: null},
   bomFilter: {sbom: "", cbom: ""},
+  bomView: {sbom: "tree", cbom: "tree"},   // tree (hierarchy) or list
   reviewOpen: null,
   session: null,                   // guided review: {queue, i, reviewer, due, outcome}
 };
@@ -217,6 +310,7 @@ async function reviewReport(format, components, reviewer){
       body: JSON.stringify({doc: S.doc, format, components: components || null,
                             reviewer: reviewer || localStorage.getItem("reviewer") || ""})});
     if (!r.ok){ const e = await r.json().catch(() => ({})); throw new Error(e.error || `HTTP ${r.status}`); }
+    showNotes(r);
     const url = URL.createObjectURL(await r.blob());
     if (format === "html") window.open(url, "_blank", "noopener");
     else {
@@ -233,6 +327,45 @@ function reportButtons(components, reviewer, label){
           h("button", {class: "link small", onclick: () => reviewReport("html", components, reviewer),
                        title: "Open the report as HTML in a new tab - handy when editing a template"}, "Preview")];
 }
+// Open a components.yaml from this computer as unsaved edits. Review,
+// SBOM/CBOM, reports and downloads all work on it; Save replaces the file
+// on the server (keeping the uploaded file's comments).
+async function uploadManifest(f){
+  if (!f) return;
+  if (f.size > 8 * 1024 * 1024){ toast("That file is too big for a components.yaml", true); return; }
+  if (S.dirty && !confirm("Discard your unsaved edits and open the uploaded file instead?")) return;
+  try{
+    const text = await f.text();
+    const d = await api("POST", "/api/upload", {text});
+    S.doc = d.doc; S.baseText = text; S.uploadName = f.name;
+    REVIEW_SECTIONS = d.review_sections || [];
+    S.sel = firstItem(); S.boms = {sbom: null, cbom: null}; S.bomSel = {sbom: null, cbom: null}; S.session = null;
+    setDirty(true);
+    $("path").textContent = `${f.name} (uploaded, not saved)`;
+    renderTree(); renderEditor(); refreshReview();
+    const tab = document.querySelector("#tabs button.on")?.dataset.tab;
+    if (tab && tab !== "components") showTab(tab);
+    toast(`Opened ${f.name}. Use Download for the SBOM, CBOM and report, or Save to replace the file on the server.`);
+  }catch(e){ toast(e.message, true); }
+}
+function showNotes(r){
+  try{ const notes = JSON.parse(r.headers.get("X-Notes") || "[]");
+       if (notes.length) toast(notes.join(" · "), true); }catch(e){}
+}
+async function downloadOutput(what){
+  $("downloadMenu").classList.remove("open");
+  try{
+    const r = await fetch("/api/download", {method: "POST", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({doc: S.doc, what, base_text: S.baseText, filename: S.uploadName || S.path.split(/[\\/]/).pop(),
+                            reviewer: localStorage.getItem("reviewer") || ""})});
+    if (!r.ok){ const e = await r.json().catch(() => ({})); throw new Error(e.error || `HTTP ${r.status}`); }
+    const name = (r.headers.get("Content-Disposition") || "").match(/filename="([^"]+)"/)?.[1] || "download";
+    const url = URL.createObjectURL(await r.blob());
+    const a = h("a", {href: url, download: name}); document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    showNotes(r);
+  }catch(e){ toast("Download failed: " + e.message, true); }
+}
 function autosize(ta){ ta.style.height = "auto"; ta.style.height = Math.min(ta.scrollHeight + 2, 420) + "px"; }
 
 // ---------------------------------------------------------------------------
@@ -242,6 +375,8 @@ async function load(){
   try{
     const d = await api("GET", "/api/manifest");
     S.doc = d.doc; S.hash = d.hash; S.path = d.path; REVIEW_SECTIONS = d.review_sections || []; setDirty(false);
+    S.baseText = null; S.uploadName = null; S.boms = {sbom: null, cbom: null};
+    if (d.version){ $("ver").textContent = "v" + d.version; $("aboutVer").textContent = "version " + d.version; }
     $("path").textContent = d.path;
     if (!S.sel || getAt(S.sel) === undefined) S.sel = firstItem();
     renderTree(); renderEditor(); refreshReview();
@@ -249,9 +384,11 @@ async function load(){
 }
 async function save(){
   if (!S.dirty) return;
+  if (S.baseText !== null && !confirm(`Replace ${S.path} on the server with ${S.uploadName} (and your edits)? The current file is kept as a .bak copy.`)) return;
   try{
-    const d = await api("POST", "/api/save", {doc: S.doc, hash: S.hash});
+    const d = await api("POST", "/api/save", {doc: S.doc, hash: S.hash, base_text: S.baseText});
     S.hash = d.hash; S.doc = d.doc; REVIEW_SECTIONS = d.review_sections || REVIEW_SECTIONS; setDirty(false);
+    S.baseText = null; S.uploadName = null; $("path").textContent = S.path;
     toast("Saved components.yaml (previous version kept as components.yaml.bak)");
     renderTree(); renderEditor(); refreshReview();
   }catch(e){ toast(e.message, true); }
@@ -851,6 +988,34 @@ function flatComponents(list, parent, out = []){
 const prop = (c, name) => (c.properties || []).find(p => p.name === name)?.value || "";
 // review properties are written as <namespace>:review:<name>
 const reviewProp = (c, name) => (c.properties || []).find(p => p.name.endsWith(":review:" + name))?.value || "";
+// The document as a tree: the product, then what each entry contains
+// (nested components, dependsOn) and the crypto assets it provides. An
+// asset provided by two components appears under both. Entries nothing
+// points to are added at the top level. Returns [{c, depth, via}].
+function bomTree(bom, all){
+  const root = bom.metadata?.component;
+  const byRef = Object.fromEntries(all.map(x => [x.c["bom-ref"], x.c]));
+  if (root && root["bom-ref"]) byRef[root["bom-ref"]] = root;
+  const deps = Object.fromEntries((bom.dependencies || []).map(d => [d.ref, d]));
+  const kids = ref => {
+    const out = [];
+    for (const k of (byRef[ref]?.components || []).map(x => x["bom-ref"])) out.push([k, ""]);
+    for (const k of deps[ref]?.dependsOn || []) out.push([k, byRef[k]?.type === "cryptographic-asset" ? "uses" : ""]);
+    for (const k of deps[ref]?.provides || []) out.push([k, "provides"]);
+    const seen = new Set();
+    return out.filter(([k]) => !seen.has(k) && seen.add(k));
+  };
+  const rows = [], placed = new Set();
+  const walk = (ref, depth, via, path) => {
+    const c = byRef[ref];
+    if (!c || path.includes(ref)) return;
+    rows.push({c, depth, via, root: c === root}); placed.add(ref);
+    for (const [k, v] of kids(ref)) walk(k, depth + 1, v, [...path, ref]);
+  };
+  if (root && root["bom-ref"]) walk(root["bom-ref"], 0, "", []);
+  for (const {c} of all) if (!placed.has(c["bom-ref"])) walk(c["bom-ref"], root ? 1 : 0, "", []);
+  return rows;
+}
 function licenceText(c){ return (c.licenses || []).map(l => l.license?.id || l.license?.name || l.expression || "").join(", "); }
 
 function renderBom(kind){
@@ -877,16 +1042,26 @@ function renderBom(kind){
 
   const filter = h("input", {placeholder: "Filter…", value: S.bomFilter[kind], style: "max-width:320px",
     oninput: e => { S.bomFilter[kind] = e.target.value; drawTable(); }});
-  const left = h("div", {class: "left"}, h("div", {class: "toolbar"}, filter));
+  const viewBtn = (v, label) => h("button", {class: S.bomView[kind] === v ? "on" : "",
+    onclick: () => { S.bomView[kind] = v; renderBom(kind); }}, label);
+  const left = h("div", {class: "left"}, h("div", {class: "toolbar"}, filter,
+    h("span", {class: "seg", title: "Tree: the product, its assemblies and components" + (kind === "cbom" ? ", and the crypto assets each provides" : "")},
+      viewBtn("tree", "Tree"), viewBtn("list", "List"))));
   const tableBox = h("div"); left.append(tableBox);
   const detail = h("div", {class: "detail card"});
   page.append(h("div", {class: "split"}, left, detail));
 
   // which component provides each crypto asset (CBOM dependencies.provides)
   const byRef = Object.fromEntries(all.map(x => [x.c["bom-ref"], x.c]));
-  const providedBy = {};
-  for (const d of bom.dependencies || []) for (const r of d.provides || [])
-    providedBy[r] = (providedBy[r] ? providedBy[r] + ", " : "") + (byRef[d.ref]?.name || d.ref);
+  if (mc["bom-ref"]) byRef[mc["bom-ref"]] = mc;
+  const tree = bomTree(bom, all);
+  const providedBy = {}, usedBy = {};
+  for (const d of bom.dependencies || []){
+    for (const r of d.provides || [])
+      providedBy[r] = (providedBy[r] ? providedBy[r] + ", " : "") + (byRef[d.ref]?.name || d.ref);
+    for (const r of d.dependsOn || []) if (byRef[r]?.type === "cryptographic-asset")
+      usedBy[r] = (usedBy[r] ? usedBy[r] + ", " : "") + (byRef[d.ref]?.name || d.ref);
+  }
 
   const cols = kind === "sbom"
     ? [["Name", c => h("b", {}, c.name)], ["Version", c => h("span", {class: "mono"}, c.version || "")], ["Type", c => c.type],
@@ -897,16 +1072,29 @@ function renderBom(kind){
        ["Curve / params", c => [c.cryptoProperties?.algorithmProperties?.curve, c.cryptoProperties?.algorithmProperties?.parameterSetIdentifier].filter(Boolean).join(" · ")],
        ["Mode", c => c.cryptoProperties?.algorithmProperties?.mode || ""],
        ["Functions", c => (c.cryptoProperties?.algorithmProperties?.cryptoFunctions || []).join(", ")],
-       ["Provided by", c => providedBy[c["bom-ref"]] || ""]];
+       ["Provided by", c => providedBy[c["bom-ref"]] || ""],
+       ["Used by", c => usedBy[c["bom-ref"]] || ""]];
 
   function drawTable(){
     const q = S.bomFilter[kind].toLowerCase();
-    const rows = all.filter(({c}) => !q || JSON.stringify(c).toLowerCase().includes(q));
+    // a filter always shows a flat list of the matches
+    const asTree = S.bomView[kind] === "tree" && !q;
+    const rows = asTree ? tree
+      : all.filter(({c}) => !q || JSON.stringify(c).toLowerCase().includes(q)).map(({c}) => ({c, depth: 0}));
     const t = h("table", {class: "t"}, h("tr", {}, cols.map(([n]) => h("th", {}, n))));
-    for (const {c} of rows){
-      const sel = S.bomSel[kind] === c["bom-ref"];
-      t.append(h("tr", {class: "click" + (sel ? " sel" : ""), onclick: () => { S.bomSel[kind] = c["bom-ref"]; drawTable(); drawDetail(); }},
-        cols.map(([, f]) => h("td", {}, f(c)))));
+    for (const r of rows){
+      const c = r.c, sel = S.bomSel[kind] === c["bom-ref"];
+      const cells = cols.map(([, f], i) => {
+        if (i || !asTree) return h("td", {}, f(c));
+        const twig = r.depth ? (r.via === "provides" ? "\u21b3" : r.via === "uses" ? "\u21e2" : "\u2514") : "";
+        const tip = {provides: "provided by the entry above", uses: "used by the entry above"}[r.via] || "part of the entry above";
+        return h("td", {class: "tname", style: `padding-left:${8 + r.depth * 14}px`},
+          twig ? h("span", {class: "tw", title: tip}, twig) : null,
+          f(c), r.root ? h("span", {class: "muted small"}, " (product)") : null,
+          r.via === "uses" ? h("span", {class: "muted small"}, " (uses)") : null);
+      });
+      t.append(h("tr", {class: "click" + (sel ? " sel" : "") + (r.root ? " root" : ""),
+        onclick: () => { S.bomSel[kind] = c["bom-ref"]; drawTable(); drawDetail(); }}, cells));
     }
     tableBox.replaceChildren(t, rows.length ? "" : h("div", {class: "empty"}, "No matches."));
   }
@@ -916,15 +1104,17 @@ function renderBom(kind){
       h("details", {}, h("summary", {}, "Whole document as JSON"), h("pre", {class: "json"}, JSON.stringify(bom, null, 2)))); return; }
     const simple = Object.entries(c).filter(([k, v]) => typeof v !== "object");
     const deps = (bom.dependencies || []).find(d => d.ref === c["bom-ref"]);
-    const parents = (bom.dependencies || []).filter(d => (d.dependsOn || []).includes(c["bom-ref"])).map(d => byRef[d.ref]?.name || d.ref);
+    const parents = c.type === "cryptographic-asset" ? [] : (bom.dependencies || []).filter(d => (d.dependsOn || []).includes(c["bom-ref"])).map(d => byRef[d.ref]?.name || d.ref);
     detail.replaceChildren(h("div", {},
       h("h3", {}, c.name),
       h("dl", {class: "kv"}, simple.map(([k, v]) => [h("dt", {}, k), h("dd", {}, String(v))]),
         c.supplier ? [h("dt", {}, "supplier"), h("dd", {}, c.supplier.name || "")] : null,
         c.licenses ? [h("dt", {}, "licence"), h("dd", {}, licenceText(c))] : null,
         parents.length ? [h("dt", {}, "part of"), h("dd", {}, parents.join(", "))] : null,
-        deps?.dependsOn?.length ? [h("dt", {}, "contains"), h("dd", {}, deps.dependsOn.map(r => byRef[r]?.name || r).join(", "))] : null,
-        providedBy[c["bom-ref"]] ? [h("dt", {}, "provided by"), h("dd", {}, providedBy[c["bom-ref"]])] : null),
+        deps?.dependsOn?.some(r => byRef[r]?.type !== "cryptographic-asset") ? [h("dt", {}, "contains"), h("dd", {}, deps.dependsOn.filter(r => byRef[r]?.type !== "cryptographic-asset").map(r => byRef[r]?.name || r).join(", "))] : null,
+        deps?.dependsOn?.some(r => byRef[r]?.type === "cryptographic-asset") ? [h("dt", {}, "uses crypto"), h("dd", {}, deps.dependsOn.filter(r => byRef[r]?.type === "cryptographic-asset").map(r => byRef[r]?.name || r).join(", "))] : null,
+        providedBy[c["bom-ref"]] ? [h("dt", {}, "provided by"), h("dd", {}, providedBy[c["bom-ref"]])] : null,
+        usedBy[c["bom-ref"]] ? [h("dt", {}, "used by"), h("dd", {}, usedBy[c["bom-ref"]])] : null),
       (c.externalReferences || []).length ? h("div", {style: "margin-top:10px"}, h("b", {class: "small"}, "Links"),
         c.externalReferences.map(r => h("div", {class: "small"}, `${r.type}: `, h("a", {href: r.url, target: "_blank", rel: "noopener"}, r.url)))) : null,
       (c.properties || []).length ? h("div", {style: "margin-top:10px"}, h("b", {class: "small"}, "Properties"),
@@ -946,7 +1136,15 @@ function showTab(name){
 }
 $("tabs").addEventListener("click", e => { if (e.target.dataset.tab) showTab(e.target.dataset.tab); });
 $("saveBtn").addEventListener("click", save);
-$("reloadBtn").addEventListener("click", () => { if (!S.dirty || confirm("Discard your unsaved edits and re-read components.yaml?")) load(); });
+$("helpBtn").addEventListener("click", () => $("helpDlg").showModal());
+$("aboutBtn").addEventListener("click", () => { $("aboutPath").textContent = $("path").textContent; $("aboutDlg").showModal(); });
+document.addEventListener("keydown", e => { if (e.key === "F1"){ e.preventDefault(); $("helpDlg").showModal(); } });
+$("uploadBtn").addEventListener("click", () => $("uploadFile").click());
+$("uploadFile").addEventListener("change", e => { uploadManifest(e.target.files[0]); e.target.value = ""; });
+$("downloadBtn").addEventListener("click", e => { e.stopPropagation(); $("downloadMenu").classList.toggle("open"); });
+$("downloadMenu").addEventListener("click", e => { const b = e.target.closest("button[data-what]"); if (b) downloadOutput(b.dataset.what); });
+document.addEventListener("click", e => { if (!e.target.closest(".menuwrap")) $("downloadMenu").classList.remove("open"); });
+$("reloadBtn").addEventListener("click", () => { if (!S.dirty || confirm(S.baseText !== null ? "Close the uploaded file and re-read components.yaml from the server?" : "Discard your unsaved edits and re-read components.yaml?")) load(); });
 document.addEventListener("keydown", e => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s"){ e.preventDefault(); save(); } });
 window.addEventListener("beforeunload", e => { if (S.dirty){ e.preventDefault(); e.returnValue = ""; } });
 load();

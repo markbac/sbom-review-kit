@@ -22,8 +22,11 @@ Opens http://127.0.0.1:8765 in the browser. Only listens on this machine.
 """
 
 import argparse
+import datetime as dt
+import io
 import json
 import os
+import zipfile
 import shutil
 import sys
 import threading
@@ -37,13 +40,16 @@ from cyclonedx.validation.json import JsonStrictValidator
 
 from sbom_tools import component_review as cr
 from sbom_tools import generate_sbom as gs
-from sbom_tools import review_pdf
+from sbom_tools import __version__, review_pdf
+from sbom_tools.component_review import build_component_review_report, load_component_reviews
+from sbom_tools.sections import review_interval_months
 from sbom_tools import yaml_roundtrip as rt
 from sbom_tools.sections import iter_sections
 
 HERE = Path(__file__).resolve().parent
 
 MANIFEST: Path = Path("components.yaml")
+MAX_BODY = 10 * 1024 * 1024        # largest request accepted (uploads)
 # Host names the server answers to (the Host header without its port).
 ALLOWED_HOSTS = {"127.0.0.1", "localhost"}
 SAVE_LOCK = threading.Lock()
@@ -56,6 +62,7 @@ def read_manifest() -> dict:
         "hash": rt.file_hash(text),
         "doc": rt.to_plain(doc),
         "review_sections": review_sections(doc),
+        "version": __version__,
     }
 
 
@@ -73,9 +80,14 @@ def review_sections(doc) -> list[str]:
     return [section.path for section, _ in iter_sections(doc) if not section.first_party]
 
 
-def save_manifest(new_doc: dict, base_hash: str) -> dict:
+def save_manifest(new_doc: dict, base_hash: str, base_text: "str | None" = None) -> dict:
+    """Write the edited document. Normally it is merged into the file on
+    disk; after an upload (base_text) it is merged into the uploaded text
+    instead, so the uploaded file's comments and layout are kept."""
     with SAVE_LOCK:
         doc, text = rt.load(MANIFEST)
+        if base_text is not None:
+            doc = parse_upload(base_text)[0]
         if rt.file_hash(text) != base_hash:
             raise Conflict(
                 f"{MANIFEST.name} was changed on disk since you opened it. "
@@ -157,17 +169,124 @@ def generate(doc: dict, version: str, nested: bool) -> dict:
     }
 
 
-def report(body: dict) -> tuple[bytes, str]:
-    """The review report for the document in the request, as PDF or HTML."""
+class BadRequest(Exception):
+    pass
+
+
+def parse_upload(text: str):
+    """Parse an uploaded components.yaml. Returns (round-trip doc, plain doc)."""
+    try:
+        doc = rt.make_yaml().load(text)
+    except Exception as exc:
+        raise BadRequest(f"Not valid YAML: {exc}") from exc
+    plain = rt.to_plain(doc)
+    if not isinstance(plain, dict):
+        raise BadRequest("Not a components.yaml: the top level must be a mapping of sections")
+    if not (plain.get("product") or any(True for _ in iter_sections(plain))):
+        raise BadRequest("Not a components.yaml: no product and no component sections found")
+    return doc, plain
+
+
+def upload(body: dict) -> dict:
+    text = body.get("text")
+    if not isinstance(text, str):
+        raise BadRequest("expected the file's text")
+    _, plain = parse_upload(text)
+    return {"doc": plain, "review_sections": review_sections(plain)}
+
+
+def report(body: dict, notes: list) -> tuple[bytes, str]:
+    """The review report for the document in the request, as PDF or HTML.
+    A logo or template that isn't on the server is skipped (noted)."""
     fmt = "html" if body.get("format") == "html" else "pdf"
     out = review_pdf.build_report(
         body["doc"], MANIFEST, fmt,
         components=body.get("components") or None,
         reviewer=str(body.get("reviewer") or ""),
+        notes=notes,
     )
     if fmt == "html":
         return out.encode("utf-8"), "text/html"
     return out, "application/pdf"
+
+
+def _safe_name(text: str, default: str) -> str:
+    out = "".join(c if c.isalnum() or c in "._-" else "-" for c in str(text or "")).strip("-.")
+    return out or default
+
+
+def export_yaml(doc: dict, base_text: "str | None") -> str:
+    """The document as YAML: merged into the uploaded text or the file on
+    disk, so comments and layout are kept."""
+    base = parse_upload(base_text)[0] if base_text is not None else rt.load(MANIFEST)[0]
+    return rt.dump(rt.merge_into(base, doc))
+
+
+DOWNLOADS = ("yaml", "sbom", "cbom", "md", "pdf", "zip")
+
+
+def download(body: dict, notes: list) -> tuple[bytes, str, str]:
+    """One output for the document in the request, or all of them as a
+    ZIP. Returns (data, content type, file name)."""
+    what = body.get("what")
+    if what not in DOWNLOADS:
+        raise BadRequest(f"what must be one of {', '.join(DOWNLOADS)}")
+    doc = body["doc"]
+    product = doc.get("product") or {}
+    version = str(body.get("version") or product.get("version") or "unversioned").strip()
+    today = dt.date.today()
+    stem = _safe_name(product.get("name"), "product")
+    yaml_name = _safe_name(body.get("filename"), "components.yaml")
+    if not yaml_name.endswith((".yaml", ".yml")):
+        yaml_name += ".yaml"
+    files = {}
+
+    def boms():
+        g = generate(doc, version, bool(body.get("nested")))
+        if g["sbom_errors"]:
+            raise BadRequest("The SBOM is not valid CycloneDX 1.6: " + g["sbom_errors"][:500])
+        if g["cbom_errors"]:
+            raise BadRequest("The CBOM is not valid CycloneDX 1.6: " + g["cbom_errors"][:500])
+        notes.extend(g["warnings"])
+        return g
+
+    if what in ("yaml", "zip"):
+        files[yaml_name] = (export_yaml(doc, body.get("base_text")).encode("utf-8"), "application/yaml")
+    if what in ("sbom", "cbom", "zip"):
+        g = boms()
+        if what in ("sbom", "zip"):
+            files[f"sbom-{_safe_name(version, 'v')}.cdx.json"] = (
+                json.dumps(g["sbom"], indent=2).encode("utf-8"), "application/json")
+        if what in ("cbom", "zip"):
+            if g["cbom"] is None:
+                if what == "cbom":
+                    raise BadRequest("Nothing to put in a CBOM: no cryptographic_assets and no 'crypto' lists")
+            else:
+                files[f"cbom-{_safe_name(version, 'v')}.cdx.json"] = (
+                    json.dumps(g["cbom"], indent=2).encode("utf-8"), "application/json")
+    if what in ("md", "zip"):
+        reviews = load_component_reviews(doc, today)
+        md = build_component_review_report(reviews, review_interval_months(doc), today)
+        files[f"review-{stem}-{today.isoformat()}.md"] = (md.encode("utf-8"), "text/markdown")
+    if what in ("pdf", "zip"):
+        try:
+            pdf, _ = report({"doc": doc, "format": "pdf", "reviewer": body.get("reviewer")}, notes)
+            files[f"review-{stem}-{today.isoformat()}.pdf"] = (pdf, "application/pdf")
+        except review_pdf.ReportError as exc:
+            if what == "pdf":
+                raise BadRequest(str(exc)) from exc
+            notes.append(f"PDF left out: {exc}")
+
+    if what != "zip":
+        (name, (data, ctype)), = files.items()
+        return data, ctype, name
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        for name, (data, _) in files.items():
+            z.writestr(name, data)
+        if notes:
+            z.writestr("NOTES.txt", "\n".join(notes) + "\n")
+    return buf.getvalue(), "application/zip", f"{stem}-{_safe_name(version, 'v')}-{today.isoformat()}.zip"
 
 
 class Conflict(Exception):
@@ -179,18 +298,22 @@ class Handler(BaseHTTPRequestHandler):
         if "/api/" in (args[0] if args else ""):
             sys.stderr.write("  " + fmt % args + "\n")
 
-    def _send(self, status: int, body, content_type="application/json"):
+    def _send(self, status: int, body, content_type="application/json", headers=None):
         data = body if isinstance(body, bytes) else json.dumps(body).encode("utf-8")
         self.send_response(status)
         text = content_type.startswith("text/") or content_type == "application/json"
         self.send_header("Content-Type", content_type + ("; charset=utf-8" if text else ""))
         self.send_header("Content-Length", str(len(data)))
         self.send_header("Cache-Control", "no-store")
+        for key, value in (headers or {}).items():
+            self.send_header(key, value)
         self.end_headers()
         self.wfile.write(data)
 
     def _body(self) -> dict:
         length = int(self.headers.get("Content-Length") or 0)
+        if length > MAX_BODY:
+            raise BadRequest(f"request too large (over {MAX_BODY // (1024 * 1024)} MB)")
         return json.loads(self.rfile.read(length) or b"{}")
 
     def _guard(self, fn):
@@ -198,6 +321,8 @@ class Handler(BaseHTTPRequestHandler):
             self._send(200, fn())
         except Conflict as exc:
             self._send(409, {"error": str(exc)})
+        except BadRequest as exc:
+            self._send(400, {"error": str(exc)})
         except Exception as exc:
             traceback.print_exc()
             self._send(500, {"error": f"{type(exc).__name__}: {exc}"})
@@ -235,22 +360,36 @@ class Handler(BaseHTTPRequestHandler):
         if not (self.headers.get("Content-Type") or "").startswith("application/json"):
             self._send(415, {"error": "expected application/json"})
             return
-        body = self._body()
+        try:
+            body = self._body()
+        except (BadRequest, ValueError) as exc:
+            self._send(400, {"error": str(exc)})
+            return
         if self.path == "/api/save":
-            self._guard(lambda: save_manifest(body["doc"], body["hash"]))
+            self._guard(lambda: save_manifest(body["doc"], body["hash"], body.get("base_text")))
+        elif self.path == "/api/upload":
+            self._guard(lambda: upload(body))
         elif self.path == "/api/review":
             self._guard(lambda: review_state(body["doc"]))
-        elif self.path == "/api/report":
+        elif self.path in ("/api/report", "/api/download"):
+            notes = []
             try:
-                data, ctype = report(body)
-            except review_pdf.ReportError as exc:
+                if self.path == "/api/report":
+                    data, ctype = report(body, notes)
+                    name = None
+                else:
+                    data, ctype, name = download(body, notes)
+            except (review_pdf.ReportError, BadRequest) as exc:
                 self._send(400, {"error": str(exc)})
                 return
             except Exception as exc:
                 traceback.print_exc()
                 self._send(500, {"error": f"{type(exc).__name__}: {exc}"})
                 return
-            self._send(200, data, ctype)
+            headers = {"X-Notes": json.dumps(notes)}       # shown by the page as a toast
+            if name:
+                headers["Content-Disposition"] = f'attachment; filename="{name}"'
+            self._send(200, data, ctype, headers)
         elif self.path == "/api/generate":
             self._guard(lambda: generate(
                 body["doc"], body.get("version") or "preview", body.get("nested")))

@@ -133,3 +133,20 @@ def test_project_manifest_generates_valid_boms():
     assert valid(gs.build_cyclonedx(own, "1.0.0", None))
     bom, providers, n_assets, warnings = gs.build_cbom(own, "1.0.0", gs.flatten_components(own))
     assert valid(bom) and warnings == [] and n_assets == 1
+
+
+
+def test_cbom_used_by_links_users_to_assets(manifest):
+    bom, *_ = gs.build_cbom(manifest, "2.4.0", gs.flatten_components(manifest))
+    assert valid(bom)
+    refs = {c["bom-ref"]: c["name"] for c in bom["components"]}
+    deps = {refs.get(d["ref"], d["ref"]): [refs.get(r, r) for r in d.get("dependsOn", [])]
+            for d in bom["dependencies"]}
+    assert "TLS 1.3" in deps["Sensor Application"]
+    assert "ECDSA-P256 (image verification)" in deps["Bootloader Customisations"]
+
+
+def test_cbom_used_by_unknown_warns(manifest):
+    manifest["cryptographic_assets"]["protocols"][0]["used_by"] = ["Sensor Application", "Nobody"]
+    _, _, _, warnings = gs.build_cbom(manifest, "2.4.0", gs.flatten_components(manifest))
+    assert any("used_by 'Nobody' matches no component name" in w for w in warnings)

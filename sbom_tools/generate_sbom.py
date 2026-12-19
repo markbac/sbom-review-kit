@@ -52,7 +52,9 @@ CRYPTOGRAPHIC_ASSETS (optional top-level inventory section):
     usage becomes the description, location the evidence, and every other
     key a <ns>:<key> property. Optional provided_by: a component name (or a
     list) links the asset to the component(s) that implement it; without it
-    the asset is attached to the product.
+    the asset is attached to the product. Optional used_by (a name or a
+    list, also allowed on a component's crypto entries) names the
+    components that rely on the asset: each gets a dependsOn on it.
 
 components.yaml structure (see examples/components.yaml):
     metadata:             document metadata; property_namespace sets the
@@ -612,7 +614,7 @@ PROTOCOL_ALIASES = {'dtls': 'tls'}
 # Inventory keys that map onto CycloneDX fields. Every other key is kept
 # as a <ns>:<key> property so nothing in the inventory is lost.
 INVENTORY_MAPPED = {
-    'name', 'type', 'asset_type', 'usage', 'location', 'provided_by',
+    'name', 'type', 'asset_type', 'usage', 'location', 'provided_by', 'used_by',
     'primitive', 'key_size_bits', 'digest_size_bits', 'parameter_set', 'curve',
     'mode', 'functions', 'execution_environment', 'platform', 'oid',
     'protocol_type', 'version',
@@ -764,6 +766,7 @@ def build_cbom(manifest: dict, version: str, components: list[dict]):
     inventory = inventory_items(manifest)
     assets = []
     provides: dict[str, list[str]] = {}       # provider bom-ref -> asset refs
+    uses: dict[str, list[str]] = {}           # user bom-ref -> asset refs
     used_refs: set[str] = set()
 
     def unique_ref(base: str) -> str:
@@ -813,6 +816,17 @@ def build_cbom(manifest: dict, version: str, components: list[dict]):
             assets.append(asset)
             for p in providers:
                 provides.setdefault(p, []).append(ref)
+            where = (f"{owner['name']} crypto" if kind == 'component'
+                     else f"cryptographic_assets.{owner}")
+            names = item.get('used_by') or []
+            for name in [names] if isinstance(names, str) else names:
+                comp = by_name.get(name)
+                if comp is None:
+                    warnings.append(f"{where} / {item['name']}: used_by '{name}' matches no component name")
+                    continue
+                linked_components[component_ref(comp)] = comp
+                if ref not in uses.setdefault(component_ref(comp), []):
+                    uses[component_ref(comp)].append(ref)
 
     metadata_component = {
         'type': product.get('type', 'device'),
@@ -848,6 +862,10 @@ def build_cbom(manifest: dict, version: str, components: list[dict]):
         deps.setdefault(d['ref'], {'ref': d['ref']}).update(d)
     for ref, refs in provides.items():
         deps.setdefault(ref, {'ref': ref})['provides'] = refs
+    # what each component uses: dependsOn the asset (CycloneDX CBOM practice)
+    for ref, refs in uses.items():
+        d = deps.setdefault(ref, {'ref': ref})
+        d['dependsOn'] = d.get('dependsOn', []) + [r for r in refs if r not in d.get('dependsOn', [])]
     bom['dependencies'] = list(deps.values())
     return bom, len([p for p in provides if p != 'product']), len(assets), warnings
 
