@@ -55,12 +55,41 @@ MANIFEST: Path = Path("components.yaml")
 # the only static files served (fixed names, so no path comes from a request)
 STATIC = {"/static/yaml-editor.js": "text/javascript",
           "/static/yaml-editor.LICENSES.txt": "text/plain",
-          "/static/logo.svg": "image/svg+xml"}
+          "/static/logo.svg": "image/svg+xml",
+          # the Neutralino UI kit (static/nt/): the shared look, light and dark, Appearance and About
+          "/static/nt/nt.css": "text/css",
+          "/static/nt/nt.js": "text/javascript",
+          "/static/nt/nt-icon.svg": "image/svg+xml"}
 HISTORY: "History | None" = None   # set by --history
 MAX_BODY = 10 * 1024 * 1024        # largest request accepted (uploads)
 # Host names the server answers to (the Host header without its port).
 ALLOWED_HOSTS = {"127.0.0.1", "localhost"}
 SAVE_LOCK = threading.Lock()
+
+
+def _version_date() -> str:
+    global VERSION_DATE
+    if VERSION_DATE is None:
+        VERSION_DATE = version_date()
+    return VERSION_DATE
+
+
+def version_date() -> str:
+    """The date of the running sbom-review-kit, for the page's About: the
+    last commit's when this is a git checkout, otherwise when the package
+    was installed (YYYY-MM-DD)."""
+    import subprocess
+    try:
+        out = subprocess.run(["git", "log", "-1", "--format=%cs", "--", "."], cwd=HERE, capture_output=True,
+                             text=True, timeout=3, check=False).stdout.strip()
+        if out:
+            return out
+    except (OSError, subprocess.SubprocessError):
+        pass
+    return dt.date.fromtimestamp((HERE / "__init__.py").stat().st_mtime).isoformat()
+
+
+VERSION_DATE: "str | None" = None
 
 
 def read_manifest() -> dict:
@@ -71,6 +100,7 @@ def read_manifest() -> dict:
         "doc": rt.to_plain(doc),
         "review_sections": review_sections(doc),
         "version": __version__,
+        "version_date": _version_date(),
         "history": HISTORY is not None,
     }
 
@@ -463,9 +493,11 @@ class Handler(BaseHTTPRequestHandler):
             # the bundled YAML editor; if it isn't installed the page
             # gets a 404 and falls back to its plain text box. The page
             # adds ?v=<version>, so an upgrade isn't hidden by the cache.
-            file = HERE / "static" / path.rsplit("/", 1)[1]
+            file = HERE / path.lstrip("/")      # a key of STATIC, never the request's own path
             if file.is_file():
-                self._send(200, file.read_bytes(), STATIC[path], {"Cache-Control": "max-age=86400"})
+                # the kit's files are not versioned in their address, so they are not cached
+                cache = {} if path.startswith("/static/nt/") else {"Cache-Control": "max-age=86400"}
+                self._send(200, file.read_bytes(), STATIC[path], cache)
             else:
                 self._send(404, {"error": "not installed"})
         else:

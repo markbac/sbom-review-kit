@@ -31,7 +31,7 @@ sbom-check-vulns = "sbom_tools.check_vulns:main"
 packages = ["sbom_tools"]
 
 [tool.setuptools.package-data]
-sbom_tools = ["ui.html", "templates/*.html", "static/*"]
+sbom_tools = ["ui.html", "templates/*.html", "static/*", "static/nt/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
