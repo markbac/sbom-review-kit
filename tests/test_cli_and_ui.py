@@ -267,6 +267,15 @@ def test_ui_page_uses_the_ui_kit(server):
     assert page.index("/static/nt/nt.css") < page.index("<style>")  # the page's own rules come after the kit's
     assert "data-nt-appearance" in page and "data-nt-about" in page and 'data-nt-menu="#downloadMenu"' in page
     assert page.count('role="tab"') == 7 and 'id="aboutBtn"' not in page
+    assert '<meta name="nt-app-help" content="#helpDlg">' in page and '<template id="nt-about-more">' in page
+
+
+def test_ui_manifest_gives_the_version_and_its_date(server):
+    import re
+    from sbom_tools import __version__
+    with urllib.request.urlopen(server + "/api/manifest") as r:
+        d = json.loads(r.read())
+    assert d["version"] == __version__ and re.fullmatch(r"\d{4}-\d{2}-\d{2}", d["version_date"])
 
 
 def test_ui_get_ignores_query_string(server):

@@ -7,6 +7,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="description" content="Keep a product's software components in one YAML file, review the third-party ones on a schedule, and generate a CycloneDX SBOM and CBOM.">
 <meta name="nt-app-version" content="">
+<meta name="nt-app-date" content="">
+<meta name="nt-app-help" content="#helpDlg">
 <link rel="stylesheet" href="/static/nt/nt.css">
 <script src="/static/nt/nt.js"></script>
 <style>
@@ -329,12 +331,6 @@ dialog.info .df{display:flex;justify-content:flex-end;gap:8px;padding:10px 18px;
     <h3>More</h3>
     <p>The <code>docs/</code> folder of sbom-review-kit has the user guide, the review process, a worked example and the
     YAML reference.</p>
-    <h3>About this copy</h3>
-    <p>sbom-review-kit <span id="aboutVer"></span>. The Neutralino mark at the top right shows the version too.</p>
-    <p class="small muted">File: <span id="aboutPath"></span><br>
-    Output: CycloneDX 1.6 JSON, validated against the schema · reports by Jinja2 and xhtml2pdf<br>
-    This page loads nothing from other sites. The server looks up releases and vulnerabilities online only when you
-    press a button on the Checks tab or <b>Look up</b>. There is no login: anyone who can open it can edit the file.</p>
   </div>
 </dialog>
 <main>
@@ -362,6 +358,18 @@ dialog.info .df{display:flex;justify-content:flex-end;gap:8px;padding:10px 18px;
   </div></section>
 </main>
 <div id="toast"></div>
+<template id="nt-about-more">
+  <p>Keeps a product's component list in YAML, tracks periodic reviews of third-party components and the decision
+  taken on each upstream release, and generates CycloneDX 1.6 SBOM and CBOM documents and a review report.</p>
+  <ul>
+    <li>File: <span data-about-path>not loaded yet</span></li>
+    <li>Output: CycloneDX 1.6 JSON, validated against the schema; reports by Jinja2 and xhtml2pdf.</li>
+    <li>This page loads nothing from other sites. The server looks up releases and vulnerabilities online only when
+    you press a button on the Checks tab or <b>Look up</b>.</li>
+    <li>There is no login: anyone who can open this page can edit the file.</li>
+    <li>Help: the Help button, or F1.</li>
+  </ul>
+</template>
 
 <script>
 "use strict";
@@ -568,8 +576,10 @@ async function load(){
     S.doc = d.doc; S.hash = d.hash; S.path = d.path; REVIEW_SECTIONS = d.review_sections || []; setDirty(false);
     S.baseText = null; S.uploadName = null; S.boms = {sbom: null, cbom: null};
     S.version = d.version; S.historyOn = !!d.history;
-    if (d.version){ $("ver").textContent = "v" + d.version; $("aboutVer").textContent = "version " + d.version;
+    if (d.version){ $("ver").textContent = "v" + d.version;
       document.querySelector('meta[name="nt-app-version"]').setAttribute("content", d.version); }
+    if (d.version_date) document.querySelector('meta[name="nt-app-date"]').setAttribute("content", d.version_date);
+    if (d.path) $("nt-about-more").content.querySelector("[data-about-path]").textContent = d.path;
     $("path").textContent = d.path;
     if (!S.sel || getAt(S.sel) === undefined) S.sel = firstItem();
     renderTree(); renderEditor(); refreshReview();
@@ -1756,7 +1766,7 @@ async function showTab(name){
 }
 $("tabs").addEventListener("click", e => { if (e.target.dataset.tab) showTab(e.target.dataset.tab); });
 $("saveBtn").addEventListener("click", save);
-function openHelp(){ $("aboutPath").textContent = $("path").textContent; $("helpDlg").showModal(); }
+function openHelp(){ $("helpDlg").showModal(); }
 $("helpBtn").addEventListener("click", openHelp);
 document.addEventListener("keydown", e => { if (e.key === "F1"){ e.preventDefault(); openHelp(); } });
 $("uploadBtn").addEventListener("click", () => $("uploadFile").click());

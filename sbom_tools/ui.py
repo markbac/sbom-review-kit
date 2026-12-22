@@ -67,6 +67,31 @@ ALLOWED_HOSTS = {"127.0.0.1", "localhost"}
 SAVE_LOCK = threading.Lock()
 
 
+def _version_date() -> str:
+    global VERSION_DATE
+    if VERSION_DATE is None:
+        VERSION_DATE = version_date()
+    return VERSION_DATE
+
+
+def version_date() -> str:
+    """The date of the running sbom-review-kit, for the page's About: the
+    last commit's when this is a git checkout, otherwise when the package
+    was installed (YYYY-MM-DD)."""
+    import subprocess
+    try:
+        out = subprocess.run(["git", "log", "-1", "--format=%cs", "--", "."], cwd=HERE, capture_output=True,
+                             text=True, timeout=3, check=False).stdout.strip()
+        if out:
+            return out
+    except (OSError, subprocess.SubprocessError):
+        pass
+    return dt.date.fromtimestamp((HERE / "__init__.py").stat().st_mtime).isoformat()
+
+
+VERSION_DATE: "str | None" = None
+
+
 def read_manifest() -> dict:
     doc, text = rt.load(MANIFEST)
     return {
@@ -75,6 +100,7 @@ def read_manifest() -> dict:
         "doc": rt.to_plain(doc),
         "review_sections": review_sections(doc),
         "version": __version__,
+        "version_date": _version_date(),
         "history": HISTORY is not None,
     }
 

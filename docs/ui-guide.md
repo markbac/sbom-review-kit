@@ -20,13 +20,14 @@ these buttons:
 
 - **Upload…** and **Download ▾**: see [Upload and download](#upload-and-download).
 - **Help** (or **F1**): how to use the page, including a step-by-step
-  guide to doing a review. Its last part, *About this copy*, gives the
-  version and the file open.
+  guide to doing a review.
 - **Reload** throws away unsaved edits and re-reads the file.
 - **Save** (or **Ctrl+S**) writes your edits to the file.
 - **◐** (Appearance): light or dark (or as the computer is set), the
   colour and the spacing. The choice is kept in this browser.
-- The **Neutralino mark** at the top right: About, with the version.
+- The **Neutralino mark** at the top right: About, with the version and
+  its date, a Help button, and *More about this app*: the file open,
+  what goes online and who can edit.
 
 The page uses the Neutralino UI kit, the look shared by the author's
 apps. On a phone the views are behind **☰**, Download is an icon, and
