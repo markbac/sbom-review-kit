@@ -55,7 +55,11 @@ MANIFEST: Path = Path("components.yaml")
 # the only static files served (fixed names, so no path comes from a request)
 STATIC = {"/static/yaml-editor.js": "text/javascript",
           "/static/yaml-editor.LICENSES.txt": "text/plain",
-          "/static/logo.svg": "image/svg+xml"}
+          "/static/logo.svg": "image/svg+xml",
+          # the Neutralino UI kit (static/nt/): the shared look, light and dark, Appearance and About
+          "/static/nt/nt.css": "text/css",
+          "/static/nt/nt.js": "text/javascript",
+          "/static/nt/nt-icon.svg": "image/svg+xml"}
 HISTORY: "History | None" = None   # set by --history
 MAX_BODY = 10 * 1024 * 1024        # largest request accepted (uploads)
 # Host names the server answers to (the Host header without its port).
@@ -463,9 +467,11 @@ class Handler(BaseHTTPRequestHandler):
             # the bundled YAML editor; if it isn't installed the page
             # gets a 404 and falls back to its plain text box. The page
             # adds ?v=<version>, so an upgrade isn't hidden by the cache.
-            file = HERE / "static" / path.rsplit("/", 1)[1]
+            file = HERE / path.lstrip("/")      # a key of STATIC, never the request's own path
             if file.is_file():
-                self._send(200, file.read_bytes(), STATIC[path], {"Cache-Control": "max-age=86400"})
+                # the kit's files are not versioned in their address, so they are not cached
+                cache = {} if path.startswith("/static/nt/") else {"Cache-Control": "max-age=86400"}
+                self._send(200, file.read_bytes(), STATIC[path], cache)
             else:
                 self._send(404, {"error": "not installed"})
         else:

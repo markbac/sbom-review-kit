@@ -1,41 +1,47 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en-GB" data-app-type="tool">
 <head>
 <meta charset="utf-8">
 <title>Components &amp; SBOM</title>
 <link rel="icon" type="image/svg+xml" href="/static/logo.svg">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Keep a product's software components in one YAML file, review the third-party ones on a schedule, and generate a CycloneDX SBOM and CBOM.">
+<meta name="nt-app-version" content="">
+<link rel="stylesheet" href="/static/nt/nt.css">
+<script src="/static/nt/nt.js"></script>
 <style>
+/* Colours, fonts, light/dark and spacing come from the Neutralino UI kit (/static/nt/nt.css); the page's names map onto it.
+   This is a "tool", so it starts in Lavender and compact; Appearance (◐) changes either. */
 :root{
-  --bg:#f6f7f9; --panel:#fff; --line:#dfe3e8; --line2:#eef0f3; --text:#1d2330; --muted:#667085;
-  --accent:#2457c5; --accent-bg:#e8effc; --ok:#1f7a45; --ok-bg:#e3f4ea; --warn:#9a6200; --warn-bg:#fdf1d8;
-  --bad:#b42318; --bad-bg:#fde8e6; --grey-bg:#eceff3;
-  --mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  --bg:var(--nt-canvas); --panel:var(--nt-surface); --line:var(--nt-border); --line2:var(--nt-subtle); --text:var(--nt-text); --muted:var(--nt-muted);
+  --accent:var(--nt-accent); --accent-bg:var(--nt-accent-soft); --ok:var(--nt-ok); --ok-bg:var(--nt-ok-bg); --warn:var(--nt-warn); --warn-bg:var(--nt-warn-bg);
+  --bad:var(--nt-bad); --bad-bg:var(--nt-bad-bg); --grey-bg:var(--nt-subtle); --tint:color-mix(in srgb, var(--nt-subtle) 55%, var(--nt-surface));
+  --mono: var(--nt-font-mono);
 }
 *{box-sizing:border-box}
 html,body{height:100%;margin:0}
-body{font:14px/1.45 system-ui,"Segoe UI",sans-serif;color:var(--text);background:var(--bg);display:flex;flex-direction:column}
-button{font:inherit;cursor:pointer;border:1px solid var(--line);background:#fff;border-radius:6px;padding:4px 10px;color:var(--text)}
-button:hover{border-color:#b8c0cc}
-button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
-button.primary:disabled{opacity:.45;cursor:default}
-button.danger{color:var(--bad)}
-button.link{border:none;background:none;color:var(--accent);padding:0 2px}
-button.icon{padding:2px 7px;line-height:1.2}
-input,select,textarea{font:inherit;color:var(--text);border:1px solid var(--line);border-radius:6px;padding:5px 8px;background:#fff;width:100%}
+body{font:var(--nt-fs)/1.45 var(--nt-font-sans);color:var(--text);background:var(--bg);display:flex;flex-direction:column}
+/* An editor, so the page is full width and the views fill it */
+body.nt-shell-page{--nt-page-max:100%}
+body.nt-shell-page>main{padding:0}
+:where(main,dialog) button{font:inherit;cursor:pointer;border:1px solid var(--line);background:var(--panel);border-radius:6px;padding:4px 10px;color:var(--text)}
+:where(main,dialog) button:hover{border-color:var(--nt-border-strong)}
+:where(main,dialog) button.primary{background:var(--accent);border-color:var(--accent);color:var(--nt-on-accent)}
+:where(main,dialog) button.primary:disabled{opacity:.45;cursor:default}
+:where(main,dialog) button.danger{color:var(--bad)}
+:where(main,dialog) button.link{border:none;background:none;color:var(--accent);padding:0 2px}
+:where(main,dialog) button.icon{padding:2px 7px;line-height:1.2}
+input,select,textarea{font:inherit;color:var(--text);border:1px solid var(--line);border-radius:6px;padding:5px 8px;background:var(--panel);width:100%}
 input:focus,select:focus,textarea:focus{outline:2px solid var(--accent-bg);border-color:var(--accent)}
 textarea{resize:vertical;min-height:58px}
 label{color:var(--muted);font-size:12.5px}
 code,.mono{font-family:var(--mono);font-size:12.5px}
 
-header{display:flex;align-items:center;gap:14px;padding:8px 16px;background:var(--panel);border-bottom:1px solid var(--line)}
-header h1{font-size:15px;margin:0;white-space:nowrap;display:flex;align-items:center;gap:8px}
-header h1 .logo{width:24px;height:24px}
-header .path{color:var(--muted);font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+.nt-header{gap:12px}
+.nt-header h1{margin:0;font-size:inherit}
+.nt-header .ver{color:var(--muted);font-size:12px;white-space:nowrap}
+.nt-header .path{color:var(--muted);font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
 .dirty{color:var(--warn);font-size:12.5px;white-space:nowrap}
-nav.tabs{display:flex;gap:2px;padding:0 16px;background:var(--panel);border-bottom:1px solid var(--line)}
-nav.tabs button{border:none;border-bottom:2px solid transparent;border-radius:0;padding:9px 14px;color:var(--muted);background:none}
-nav.tabs button.on{color:var(--text);border-bottom-color:var(--accent);font-weight:600}
 main{flex:1;min-height:0;display:flex}
 .view{display:none;flex:1;min-height:0;min-width:0}
 .view.on{display:flex}
@@ -52,8 +58,8 @@ aside .tree{overflow:auto;flex:1;padding:4px 0 20px}
 .item .nm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .item .ver{color:var(--muted);font-size:12px;max-width:90px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dot{width:8px;height:8px;border-radius:50%;flex:none;background:transparent}
-.dot.Current{background:var(--ok)} .dot.Due.soon,.dot.Due-soon{background:#e0a100} .dot.Overdue{background:var(--bad)}
-.dot.Never-reviewed{background:#b0b7c3} .dot.Not-scheduled{background:#b0b7c3}
+.dot.Current{background:var(--ok)} .dot.Due.soon,.dot.Due-soon{background:var(--nt-warn)} .dot.Overdue{background:var(--bad)}
+.dot.Never-reviewed{background:var(--nt-border-strong)} .dot.Not-scheduled{background:var(--nt-border-strong)}
 .editor{flex:1;overflow:auto;padding:18px 26px 60px}
 .editor-h{display:flex;align-items:center;gap:10px;margin-bottom:14px}
 .editor-h h2{margin:0;font-size:18px;flex:1}
@@ -63,9 +69,9 @@ aside .tree{overflow:auto;flex:1;padding:4px 0 20px}
 .card h3 .sp{flex:1}
 .row{display:grid;grid-template-columns:190px 1fr auto;gap:8px;align-items:start;padding:5px 0;border-top:1px solid var(--line2)}
 .row:first-child{border-top:none}
-.row > label{padding-top:6px;font-family:var(--mono);font-size:12.5px;color:#475467;overflow-wrap:anywhere}
+.row > label{padding-top:6px;font-family:var(--mono);font-size:12.5px;color:var(--muted);overflow-wrap:anywhere}
 .nest{border-left:2px solid var(--line);padding-left:12px}
-.subcard{border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin:6px 0;background:#fcfcfd}
+.subcard{border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin:6px 0;background:var(--tint)}
 .subcard-h{display:flex;gap:6px;align-items:center;margin-bottom:4px;color:var(--muted);font-size:12.5px}
 .subcard-h .sp{flex:1}
 .list-item{display:flex;gap:6px;margin-bottom:5px}
@@ -79,17 +85,17 @@ aside .tree{overflow:auto;flex:1;padding:4px 0 20px}
 .empty{color:var(--muted);padding:40px;text-align:center}
 
 /* badges, tables */
-.badge{display:inline-block;padding:1px 8px;border-radius:10px;font-size:12px;font-weight:600;white-space:nowrap;background:var(--grey-bg);color:#475467}
+.badge{display:inline-block;padding:1px 8px;border-radius:10px;font-size:12px;font-weight:600;white-space:nowrap;background:var(--grey-bg);color:var(--muted)}
 .badge.Current,.badge.adopt,.badge.ok{background:var(--ok-bg);color:var(--ok)}
 .badge.Due-soon,.badge.defer,.badge.planned{background:var(--warn-bg);color:var(--warn)}
 .badge.Overdue,.badge.bad{background:var(--bad-bg);color:var(--bad)}
-.badge.skip{background:var(--grey-bg);color:#475467}
+.badge.skip{background:var(--grey-bg);color:var(--muted)}
 .issues{margin:6px 0 0;padding-left:18px;color:var(--bad);font-size:13px}
 table.t{border-collapse:collapse;width:100%;background:var(--panel)}
 table.t th{text-align:left;font-size:12px;color:var(--muted);font-weight:600;padding:7px 8px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--panel);z-index:1}
 table.t td{padding:6px 8px;border-bottom:1px solid var(--line2);vertical-align:top}
 table.t tr.click{cursor:pointer}
-table.t tr.click:hover td{background:#f8f9fb}
+table.t tr.click:hover td{background:var(--line2)}
 table.t tr.sel td{background:var(--accent-bg)}
 table.t input,table.t select,table.t textarea{padding:3px 6px}
 
@@ -99,10 +105,10 @@ table.t input,table.t select,table.t textarea{padding:3px 6px}
 .toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:14px}
 .toolbar input[type=text],.toolbar input:not([type]){width:auto}
 .stats{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px}
-.lookup{background:#f6f8fb;border:1px solid var(--line2);border-radius:8px;padding:8px 10px;margin-top:8px;font-size:13px}
+.lookup{background:var(--tint);border:1px solid var(--line2);border-radius:8px;padding:8px 10px;margin-top:8px;font-size:13px}
 .lookup .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 #history h3{margin:16px 0 6px}
-pre.diff{background:#fbfbfc;border:1px solid var(--line2);border-radius:8px;padding:8px 10px;font-size:12px;overflow:auto;max-height:420px;margin:6px 0 0}
+pre.diff{background:var(--tint);border:1px solid var(--line2);border-radius:8px;padding:8px 10px;font-size:12px;overflow:auto;max-height:420px;margin:6px 0 0}
 pre.diff .add{color:var(--ok);background:var(--ok-bg)} pre.diff .del{color:var(--bad);background:var(--bad-bg)} pre.diff .hunk{color:var(--muted)}
 .stat{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 14px;min-width:120px}
 .stat b{display:block;font-size:20px}
@@ -117,19 +123,19 @@ pre.diff .add{color:var(--ok);background:var(--ok-bg)} pre.diff .del{color:var(-
 dl.kv{display:grid;grid-template-columns:minmax(90px,max-content) 1fr;gap:4px 12px;margin:0;font-size:13px}
 dl.kv dt{color:var(--muted);font-family:var(--mono);font-size:12px;padding-top:1px;max-width:190px;overflow-wrap:anywhere}
 dl.kv dd{margin:0;overflow-wrap:anywhere}
-pre.json{font-family:var(--mono);font-size:12px;background:#f8f9fb;border:1px solid var(--line2);border-radius:6px;padding:8px;overflow:auto;max-height:340px;margin:8px 0 0}
+pre.json{font-family:var(--mono);font-size:12px;background:var(--tint);border:1px solid var(--line2);border-radius:6px;padding:8px;overflow:auto;max-height:340px;margin:8px 0 0}
 details > summary{cursor:pointer;color:var(--accent);font-size:13px;margin-top:8px}
 .timeline{margin:4px 0 0;padding:0;list-style:none}
 .timeline li{padding:4px 0 4px 14px;border-left:2px solid var(--line);margin-left:4px;position:relative}
 .timeline li::before{content:"";position:absolute;left:-5px;top:10px;width:8px;height:8px;border-radius:50%;background:var(--line)}
-#toast{position:fixed;right:18px;bottom:18px;max-width:460px;padding:10px 14px;border-radius:8px;background:#1d2330;color:#fff;font-size:13px;box-shadow:0 6px 24px rgba(0,0,0,.18);display:none;z-index:9}
+#toast{position:fixed;right:18px;bottom:18px;max-width:460px;padding:10px 14px;border-radius:8px;background:var(--text);color:var(--panel);font-size:13px;box-shadow:0 6px 24px rgba(0,0,0,.18);display:none;z-index:9}
 #toast.bad{background:var(--bad)}
 .t td.tname{white-space:nowrap}
-.t td.tname .tw{display:inline-block;color:#9aa4b2;font-family:ui-monospace,monospace;font-size:12px;margin-right:4px}
-.t tr.root td{background:#f4f7fb}
+.t td.tname .tw{display:inline-block;color:var(--muted);font-family:var(--mono);font-size:12px;margin-right:4px}
+.t tr.root td{background:var(--accent-bg)}
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}
 .seg button{border:none;border-radius:0;padding:4px 10px}
-.seg button.on{background:var(--accent);color:#fff}
+.seg button.on{background:var(--accent);color:var(--nt-on-accent)}
 header .ver{font-size:12px;color:var(--muted);white-space:nowrap}
 dialog.info{border:1px solid var(--line);border-radius:10px;padding:0;max-width:760px;width:calc(100% - 40px);box-shadow:0 10px 40px rgba(0,0,0,.2)}
 dialog.info::backdrop{background:rgba(20,30,45,.35)}
@@ -138,7 +144,7 @@ dialog.info .dh h2{margin:0;font-size:16px}
 dialog.info .db{padding:6px 20px 16px;max-height:70vh;overflow:auto;font-size:13.5px;line-height:1.5}
 dialog.info .db h3{font-size:14px;margin:16px 0 4px}
 dialog.info .db ul{margin:4px 0;padding-left:20px}
-dialog.info code{background:#f1f3f6;padding:0 4px;border-radius:3px;font-size:12.5px}
+dialog.info code{background:var(--line2);padding:0 4px;border-radius:3px;font-size:12.5px}
 dialog.info .df{display:flex;justify-content:flex-end;gap:8px;padding:10px 18px;border-top:1px solid var(--line);background:var(--panel)}
 .rd-row{display:grid;grid-template-columns:120px 1fr;gap:8px 12px;align-items:center;margin:12px 0}
 .rd-logo{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
@@ -148,39 +154,60 @@ dialog.info .df{display:flex;justify-content:flex-end;gap:8px;padding:10px 18px;
           white-space:pre;tab-size:2;overflow:auto}
 #yamlErr{color:var(--bad);font-size:12.5px;white-space:pre-wrap}
 #yamlCm{flex:1;min-height:300px;overflow:hidden}
-.menuwrap{position:relative}
-.menu{position:absolute;right:0;top:calc(100% + 4px);background:#fff;border:1px solid var(--line);border-radius:8px;
-      box-shadow:0 6px 24px rgba(0,0,0,.12);z-index:50;min-width:270px;padding:4px;display:none}
-.menu.open{display:block}
-.menu button{display:block;width:100%;text-align:left;border:none;border-radius:5px;padding:6px 10px}
-.menu button:hover{background:#eef2f8}
-.menu .hint{font-size:12px;color:var(--muted);padding:4px 10px 6px;border-top:1px solid var(--line);margin-top:4px}
+/* Phones: the header keeps the name and the main buttons */
+#downloadBtn .btn-icon{display:none}
+@media (max-width:520px){#downloadBtn .btn-icon{display:block}}
+.nt-menu-hint{font-size:12px;color:var(--muted);padding:6px 10px;border-top:1px solid var(--line);margin-top:4px;max-width:30em}
+@media (max-width:760px){
+  .nt-header .ver,.nt-header .path,#reloadBtn{display:none}
+  .nt-header .dirty{max-width:5em;overflow:hidden;text-overflow:ellipsis}
+  aside{width:min(310px,45vw)}
+}
+@media (max-width:520px){
+  #uploadBtn,.nt-header .dirty{display:none}  /* Upload is for a computer's files; Save still shows unsaved edits */
+  .nt-header{gap:6px}
+  .nt-brand{flex-shrink:0} .nt-brand-app{display:none}  /* the logo alone */
+  #downloadBtn .btn-label{display:none}
+  .nt-header .nt-actions{gap:4px}
+}
 </style>
 </head>
-<body>
-<header>
-  <h1><img class="logo" src="/static/logo.svg" alt="">Components &amp; SBOM</h1>
+<body class="nt-shell-page">
+<header class="nt-top">
+ <div class="nt-header">
+  <h1 class="nt-brand"><span class="nt-app-logo"><img src="/static/logo.svg" alt=""></span><span class="nt-brand-app">Components &amp; SBOM</span></h1>
   <span class="ver" id="ver" title="sbom-review-kit version"></span>
   <span class="path" id="path"></span>
   <span class="dirty" id="dirty"></span>
-  <button id="uploadBtn" title="Open a components.yaml from your computer. Nothing on the server changes until you Save">Upload…</button>
+  <span class="nt-actions">
+  <button class="nt-btn" id="uploadBtn" title="Open a components.yaml from your computer. Nothing on the server changes until you Save">Upload…</button>
   <input type="file" id="uploadFile" accept=".yaml,.yml,application/yaml,text/yaml" style="display:none">
-  <span class="menuwrap">
-    <button id="downloadBtn" title="Download the YAML, SBOM, CBOM or review report for what is on screen">Download ▾</button>
-    <div class="menu" id="downloadMenu">
-      <button data-what="zip"><b>Everything</b> (ZIP)</button>
-      <button data-what="yaml">components.yaml</button>
-      <button data-what="sbom">SBOM (CycloneDX JSON)</button>
-      <button data-what="cbom">CBOM (CycloneDX JSON)</button>
-      <button data-what="pdf">Review report (PDF)</button>
-      <button data-what="md">Review report (Markdown)</button>
-      <div class="hint">From what is on screen, including unsaved edits. SBOM/CBOM use the product version.</div>
+  <button class="nt-btn" id="downloadBtn" data-nt-menu="#downloadMenu" aria-haspopup="menu" title="Download the YAML, SBOM, CBOM or review report for what is on screen" aria-label="Download"><svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/></svg><span class="btn-label">Download ▾</span></button>
+    <div class="nt-menu" id="downloadMenu" role="menu" hidden>
+      <button role="menuitem" data-what="zip"><b>Everything</b> (ZIP)</button>
+      <button role="menuitem" data-what="yaml">components.yaml</button>
+      <button role="menuitem" data-what="sbom">SBOM (CycloneDX JSON)</button>
+      <button role="menuitem" data-what="cbom">CBOM (CycloneDX JSON)</button>
+      <button role="menuitem" data-what="pdf">Review report (PDF)</button>
+      <button role="menuitem" data-what="md">Review report (Markdown)</button>
+      <div class="nt-menu-hint">From what is on screen, including unsaved edits. SBOM/CBOM use the product version.</div>
     </div>
+  <button class="nt-btn" id="helpBtn" title="How to use this page (F1)">Help</button>
+  <button class="nt-btn" id="reloadBtn" title="Discard unsaved edits and re-read components.yaml">Reload</button>
+  <button class="nt-btn nt-btn-primary" id="saveBtn" disabled title="Ctrl+S">Save</button>
+  <button class="nt-icon-btn" type="button" data-nt-appearance aria-label="Appearance" title="Appearance: light or dark, colour, spacing">◐</button>
+  <button class="nt-icon-btn nt-suite-mark" type="button" data-nt-about aria-label="About" title="About"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 25V7l5.1 5.6M23.5 7v18l-5.1-5.6" /><circle cx="16" cy="16" r="3.4" /><ellipse cx="16" cy="16" rx="13.4" ry="5" transform="rotate(-24 16 16)" stroke="var(--nt-accent)" stroke-width="1.8" /></svg></button>
   </span>
-  <button id="helpBtn" title="How to use this page (F1)">Help</button>
-  <button id="aboutBtn">About</button>
-  <button id="reloadBtn" title="Discard unsaved edits and re-read components.yaml">Reload</button>
-  <button class="primary" id="saveBtn" disabled title="Ctrl+S">Save</button>
+ </div>
+<nav class="nt-nav" id="tabs" role="tablist" aria-label="Views">
+  <button role="tab" aria-selected="true" data-tab="components" class="on">Components</button>
+  <button role="tab" aria-selected="false" data-tab="review">Review</button>
+  <button role="tab" aria-selected="false" data-tab="sbom">SBOM</button>
+  <button role="tab" aria-selected="false" data-tab="cbom">CBOM</button>
+  <button role="tab" aria-selected="false" data-tab="yaml" title="Edit components.yaml as plain text">YAML</button>
+  <button role="tab" aria-selected="false" data-tab="checks" title="Newer upstream releases and known vulnerabilities">Checks</button>
+  <button role="tab" aria-selected="false" data-tab="history" title="Compare releases and earlier saved versions">Changes</button>
+</nav>
 </header>
 <dialog class="info" id="helpDlg">
   <div class="dh"><h2>Help</h2><button onclick="this.closest('dialog').close()">Close</button></div>
@@ -302,29 +329,14 @@ dialog.info .df{display:flex;justify-content:flex-end;gap:8px;padding:10px 18px;
     <h3>More</h3>
     <p>The <code>docs/</code> folder of sbom-review-kit has the user guide, the review process, a worked example and the
     YAML reference.</p>
-  </div>
-</dialog>
-<dialog class="info" id="aboutDlg">
-  <div class="dh"><h2>About</h2><button onclick="this.closest('dialog').close()">Close</button></div>
-  <div class="db">
-    <p style="display:flex;align-items:center;gap:10px"><img src="/static/logo.svg" alt="" style="width:40px;height:40px"><span><b>sbom-review-kit</b> <span id="aboutVer"></span></span></p>
-    <p>Keeps a product's component list in YAML, tracks periodic reviews of third-party components and the decision
-    taken on each upstream release, and generates CycloneDX 1.6 SBOM and CBOM documents and a review report.</p>
+    <h3>About this copy</h3>
+    <p>sbom-review-kit <span id="aboutVer"></span>. The Neutralino mark at the top right shows the version too.</p>
     <p class="small muted">File: <span id="aboutPath"></span><br>
     Output: CycloneDX 1.6 JSON, validated against the schema · reports by Jinja2 and xhtml2pdf<br>
     This page loads nothing from other sites. The server looks up releases and vulnerabilities online only when you
     press a button on the Checks tab or <b>Look up</b>. There is no login: anyone who can open it can edit the file.</p>
   </div>
 </dialog>
-<nav class="tabs" id="tabs">
-  <button data-tab="components" class="on">Components</button>
-  <button data-tab="review">Review</button>
-  <button data-tab="sbom">SBOM</button>
-  <button data-tab="cbom">CBOM</button>
-  <button data-tab="yaml" title="Edit components.yaml as plain text">YAML</button>
-  <button data-tab="checks" title="Newer upstream releases and known vulnerabilities">Checks</button>
-  <button data-tab="history" title="Compare releases and earlier saved versions">Changes</button>
-</nav>
 <main>
   <section class="view on" id="view-components">
     <aside>
@@ -528,7 +540,6 @@ function showNotes(r){
        if (notes.length) toast(notes.join(" · "), true); }catch(e){}
 }
 async function downloadOutput(what){
-  $("downloadMenu").classList.remove("open");
   let reviewer = localStorage.getItem("reviewer") || "";
   if (["pdf", "md", "zip"].includes(what)){
     reviewer = await reportDetails(reviewer);
@@ -557,7 +568,8 @@ async function load(){
     S.doc = d.doc; S.hash = d.hash; S.path = d.path; REVIEW_SECTIONS = d.review_sections || []; setDirty(false);
     S.baseText = null; S.uploadName = null; S.boms = {sbom: null, cbom: null};
     S.version = d.version; S.historyOn = !!d.history;
-    if (d.version){ $("ver").textContent = "v" + d.version; $("aboutVer").textContent = "version " + d.version; }
+    if (d.version){ $("ver").textContent = "v" + d.version; $("aboutVer").textContent = "version " + d.version;
+      document.querySelector('meta[name="nt-app-version"]').setAttribute("content", d.version); }
     $("path").textContent = d.path;
     if (!S.sel || getAt(S.sel) === undefined) S.sel = firstItem();
     renderTree(); renderEditor(); refreshReview();
@@ -957,7 +969,7 @@ function renderReview(){
         h("button", {class: "link", onclick: e => { e.stopPropagation(); startSession([r.name], localStorage.getItem("reviewer") || "", "all"); }}, "Review"),
         " · ",
         h("button", {class: "link", onclick: e => { e.stopPropagation(); editComponent(r.name); }}, "Edit"))));
-    if (open) t.append(h("tr", {}, h("td", {colspan: 8, style: "background:#fbfbfc"}, reviewDetail(r))));
+    if (open) t.append(h("tr", {}, h("td", {colspan: 8, style: "background:var(--tint)"}, reviewDetail(r))));
   }
   page.append(t);
 }
@@ -1573,7 +1585,7 @@ function renderChecks(){
       h("td", {}, up), h("td", {}, na), h("td", {}, vul),
       h("td", {style: "white-space:nowrap"},
         h("button", {class: "link", onclick: e => { e.stopPropagation(); startSession([row.name], localStorage.getItem("reviewer") || "", "all"); showTab("review"); }}, "Review"))));
-    if (open) t.append(h("tr", {}, h("td", {colspan: 7, style: "background:#fbfbfc"}, checkDetail(comp, u, v))));
+    if (open) t.append(h("tr", {}, h("td", {colspan: 7, style: "background:var(--tint)"}, checkDetail(comp, u, v))));
   }
   page.append(t);
   page.append(h("p", {class: "muted small"},
@@ -1735,7 +1747,7 @@ async function showTab(name){
     if (!(await applyYaml())){ toast("Fix the YAML error (or Revert) before leaving this tab", true); return; }
   }
   if (name === "yaml") await loadYaml();
-  document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("on", b.dataset.tab === name));
+  document.querySelectorAll("#tabs button").forEach(b => { b.classList.toggle("on", b.dataset.tab === name); b.setAttribute("aria-selected", b.dataset.tab === name); });
   document.querySelectorAll(".view").forEach(v => v.classList.toggle("on", v.id === "view-" + name));
   if (name === "review") renderReview();
   if (name === "sbom" || name === "cbom") renderBom(name);
@@ -1744,14 +1756,12 @@ async function showTab(name){
 }
 $("tabs").addEventListener("click", e => { if (e.target.dataset.tab) showTab(e.target.dataset.tab); });
 $("saveBtn").addEventListener("click", save);
-$("helpBtn").addEventListener("click", () => $("helpDlg").showModal());
-$("aboutBtn").addEventListener("click", () => { $("aboutPath").textContent = $("path").textContent; $("aboutDlg").showModal(); });
-document.addEventListener("keydown", e => { if (e.key === "F1"){ e.preventDefault(); $("helpDlg").showModal(); } });
+function openHelp(){ $("aboutPath").textContent = $("path").textContent; $("helpDlg").showModal(); }
+$("helpBtn").addEventListener("click", openHelp);
+document.addEventListener("keydown", e => { if (e.key === "F1"){ e.preventDefault(); openHelp(); } });
 $("uploadBtn").addEventListener("click", () => $("uploadFile").click());
 $("uploadFile").addEventListener("change", e => { uploadManifest(e.target.files[0]); e.target.value = ""; });
-$("downloadBtn").addEventListener("click", e => { e.stopPropagation(); $("downloadMenu").classList.toggle("open"); });
 $("downloadMenu").addEventListener("click", e => { const b = e.target.closest("button[data-what]"); if (b) downloadOutput(b.dataset.what); });
-document.addEventListener("click", e => { if (!e.target.closest(".menuwrap")) $("downloadMenu").classList.remove("open"); });
 $("reloadBtn").addEventListener("click", () => { if (!S.dirty || confirm(S.baseText !== null ? "Close the uploaded file and re-read components.yaml from the server?" : "Discard your unsaved edits and re-read components.yaml?")) load(); });
 document.addEventListener("keydown", async e => {
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s"){

@@ -244,8 +244,13 @@ def test_ui_serves_editor_bundle_or_404(server, monkeypatch, tmp_path):
     assert b"MIT" in urllib.request.urlopen(server + "/static/yaml-editor.LICENSES.txt").read()
     with urllib.request.urlopen(server + "/static/logo.svg") as r:
         assert r.headers["Content-Type"].startswith("image/svg+xml") and b"<svg" in r.read()
+    # the Neutralino UI kit, not cached (its address has no version)
+    with urllib.request.urlopen(server + "/static/nt/nt.css") as r:
+        assert r.headers["Content-Type"].startswith("text/css") and r.headers["Cache-Control"] == "no-store"
+        assert b"Neutralino" in r.read()
+    assert urllib.request.urlopen(server + "/static/nt/nt.js").headers["Content-Type"].startswith("text/javascript")
     # nothing else under /static, and no paths from the request
-    for path in ("/static/ui.py", "/static/../ui.py", "/static/%2e%2e/ui.py"):
+    for path in ("/static/ui.py", "/static/../ui.py", "/static/%2e%2e/ui.py", "/static/nt/../../ui.py", "/static/nt/nt-kit.json"):
         with pytest.raises(urllib.error.HTTPError) as e:
             urllib.request.urlopen(server + path)
         assert e.value.code == 404
@@ -254,6 +259,14 @@ def test_ui_serves_editor_bundle_or_404(server, monkeypatch, tmp_path):
     with pytest.raises(urllib.error.HTTPError) as e:
         urllib.request.urlopen(server + "/static/yaml-editor.js")
     assert e.value.code == 404
+
+
+def test_ui_page_uses_the_ui_kit(server):
+    page = urllib.request.urlopen(server + "/").read().decode("utf-8")
+    assert 'data-app-type="tool"' in page and 'class="nt-shell-page"' in page
+    assert page.index("/static/nt/nt.css") < page.index("<style>")  # the page's own rules come after the kit's
+    assert "data-nt-appearance" in page and "data-nt-about" in page and 'data-nt-menu="#downloadMenu"' in page
+    assert page.count('role="tab"') == 7 and 'id="aboutBtn"' not in page
 
 
 def test_ui_get_ignores_query_string(server):
