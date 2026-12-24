@@ -125,7 +125,7 @@
   //   <meta name="nt-app-date" content="2026-12-22">    when that version was built or released (ISO dates are shown as 22 Dec 2026)
   //   <meta name="description" content="...">           one or two sentences on what the app does
   //   <meta name="nt-app-help" content="#help-dialog">  Help: a #selector (a <dialog> opens, anything else is clicked) or an address
-  //   <meta name="nt-app-info" content="https://...">   More information: an address (the app's guide, README or project page)
+  //   <meta name="nt-app-info" content="(address)">   More information: an address (the app's guide, README or project page)
   //   <template id="nt-about-more">...</template>       More about this app: a few lines or a list, shown folded
   function buildAbout() {
     about = document.createElement('div');
