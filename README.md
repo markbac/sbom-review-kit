@@ -93,6 +93,8 @@ The example product is fictional. Its supplier, components, versions,
 people, tickets and advisories are all made up for illustration. Its
 generated outputs are in [`examples/output/`](examples/output/).
 
+**With the other dev tools:** [devtools-installer](https://github.com/markbac/devtools-installer) installs and updates sbom-review-kit on a Windows dev PC, in WSL or in a Windows folder, together with groma, codelens, techwright and the rest.
+
 ## Documentation
 
 | Document | What it covers |
